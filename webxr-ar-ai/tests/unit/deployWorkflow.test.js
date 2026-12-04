@@ -54,15 +54,19 @@ function started({ deploy, ref }) {
   return names;
 }
 
-/** Runs a step's script with `bash -e`, with only PATH, the run's summary file and `env`. */
+/**
+ * Runs a step's script with `bash -e`, with only PATH, the run's summary file and `env`. It reads no start-up file of
+ * this machine's: bash takes the socket Node gives a child as stdin for a remote shell's, and reads ~/.bashrc.
+ */
 function bash(script, env) {
   const dir = mkdtempSync(join(tmpdir(), 'deploy-step-'));
   try {
     const summary = join(dir, 'summary');
     writeFileSync(summary, '');
-    const result = spawnSync('bash', ['-e', '-c', script], {
+    const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', script], {
       cwd: dir,
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summary, ...env },
     });
     return { status: result.status, log: `${result.stdout}${result.stderr}`, summary: readFileSync(summary, 'utf8') };
