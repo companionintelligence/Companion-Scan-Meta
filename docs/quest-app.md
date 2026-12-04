@@ -91,8 +91,9 @@ gh workflow run quest-app.yml --repo companionintelligence/CI-Spatial-Web-Meta -
 | `version_code` | A whole number that must grow with every release. Blank uses the run number. |
 | `sign` | Sign with the release keystore. Main only. |
 
-The **build** job checks that the site serves the manifest and the icon (Bubblewrap copies both
-from the live site, so deploy first), generates the Android project, and uploads
+The **build** job tests the project patch and the APK check (`npm test --prefix quest`), checks that
+the site serves the manifest and the icon (Bubblewrap copies both from the live site, so deploy
+first), generates the Android project, and uploads
 `companion-scan-quest-<version>-<code>-unsigned` with the APK, the AAB, `LICENSE`, `NOTICE.md`,
 `THIRD_PARTY.md`, `ANDROID-LIBRARIES.txt` and `SHA256SUMS`. It never sees a signing secret.
 
@@ -114,17 +115,41 @@ is published: the workflow builds artifacts only.
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17          # Bubblewrap accepts JDK 17 only
-export ANDROID_HOME=/path/to/android-sdk  # with platforms;android-32 and build-tools;34.0.0
+export ANDROID_HOME=/path/to/android-sdk  # with platforms;android-34 and build-tools;34.0.0
 quest/build.sh out 3 1.0.0                # unsigned APK and AAB in out/
 QUEST_KEYSTORE=release.keystore QUEST_KEYSTORE_PASSWORD=… quest/sign.sh out out/signed
 ```
 
 `quest/build.sh` takes the steps `bubblewrap build` takes (`bubblewrap update`, then `gradlew
 assembleRelease bundleRelease`, then the zip-alignment check) but keeps signing apart, gives
-Bubblewrap a home directory of its own, and puts the notices in the APK (below). It also works in
-Git Bash on Windows, where `bubblewrap build` itself fails with `spawn EINVAL` (current Node refuses
-to start `gradlew.bat` without a shell). For a dry run before the manifest is deployed, point
-`WEB_MANIFEST_URL` at another copy of it.
+Bubblewrap a home directory of its own, patches the generated project and checks the APK (below),
+and puts the notices in the APK (further below). It also works in Git Bash on Windows, where
+`bubblewrap build` itself fails with `spawn EINVAL` (current Node refuses to start `gradlew.bat`
+without a shell). For a dry run before the manifest is deployed, point `WEB_MANIFEST_URL` at
+another copy of it.
+
+### What the build changes for the Meta Horizon Store
+
+Bubblewrap 1.24.1, the version in `quest/package.json`, generates a Quest project for API 32.
+[`quest/patch-project.mjs`](../quest/patch-project.mjs) brings it to what Meta's
+[Package a PWA](https://developers.meta.com/vr/documentation/web/pwa-packaging/) and
+[Application Manifests for Release Builds](https://developers.meta.com/vr/resources/publish-mobile-manifest/)
+pages ask (read 2026-12-04):
+
+| Change | Why |
+|---|---|
+| `compileSdkVersion` and `targetSdkVersion` 34 | Apps created in the Developer Dashboard from 2027-01-15 must target API 34 |
+| `mavenCentral()` for `jcenter()` | Meta's page: `jcenter()` is gone |
+| `android:installLocation="auto"` | Release manifest requirement |
+| Head tracking feature required | Required of an immersive app |
+| `android:excludeFromRecents="true"` on the launch activity | Release manifest requirement |
+| `com.oculus.supportedDevices` = `quest3\|quest3s` | Release manifest requirement; the headsets with the passthrough camera access the scanner captures with |
+
+`minSdkVersion` in `twa-manifest.json` is 32, the value Meta recommends (it accepts 29 to 34). Each
+patch stops the build if the text it replaces is not where Bubblewrap 1.24.1 puts it, and
+`npm test --prefix quest` tries them on the installed templates. After the build,
+[`quest/check-apk.mjs`](../quest/check-apk.mjs) reads the APK with `aapt2` and holds it to the same
+requirements. The app has not run on a headset since this change: work through the checks below.
 
 ### What the APK contains, and under which licences
 
@@ -172,10 +197,9 @@ The web app itself is not in the APK. The app opens the site, which serves its o
    submitting:
    - Create the app on the developer dashboard and put its app ID in `applicationId` in
      `quest/twa-manifest.json`. Bubblewrap's default is `0`.
-   - Check the target API level. Bubblewrap 1.24.1 builds Quest apps for API 32. Meta's store
-     manifest requirements ask new apps for a newer target. A newer Bubblewrap, or a patched template,
-     may be needed. Sideloading is not affected.
-   - Upload the signed APK, signed with this same key.
+   - Decide the supported headsets. The build declares `quest3|quest3s`
+     (`SUPPORTED_DEVICES` in `quest/patch-project.mjs`); add one only after checking the app on it.
+   - Upload the signed APK, signed with this same key. The workflow uploads nothing to Meta.
 
 ## Checking it on a Quest 3
 

@@ -4,8 +4,10 @@ name: Quest app (APK + AAB)
 # Horizon OS with Meta's Bubblewrap (quest/, docs/quest-app.md). Manual only, like
 # every workflow in this repository (docs/CI.md).
 #
-# - build: quest/build.sh generates the Android project from quest/twa-manifest.json
-#   and builds the APK and the AAB, unsigned. This job never sees a signing secret.
+# - build: quest/build.sh generates the Android project from quest/twa-manifest.json,
+#   brings it up to what the Meta Horizon Store asks (quest/patch-project.mjs: API 34
+#   among them), builds the APK and the AAB, unsigned, and checks the APK's manifest.
+#   This job never sees a signing secret.
 # - sign: only when "sign" is ticked on a run from main. It runs in the quest-release
 #   environment (add required reviewers there) and signs both with the release
 #   keystore (quest/sign.sh). It refuses a keystore whose certificate is not the one
@@ -68,6 +70,11 @@ jobs:
           cache: npm
           cache-dependency-path: quest/package-lock.json
 
+      - name: Test the project patch and the APK check
+        run: |
+          npm ci --prefix quest --no-audit --no-fund --loglevel=error
+          npm test --prefix quest
+
       - name: Check that the site serves the web manifest and the icon
         run: |
           # Bubblewrap copies both into the app from the live site, so deploy first.
@@ -79,9 +86,9 @@ jobs:
             fi
           done
 
-      - name: Install the Android SDK packages Bubblewrap's Quest template needs
+      - name: Install the Android SDK packages the patched Quest project needs
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-32" "build-tools;34.0.0" < /dev/null > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;34.0.0" < /dev/null > /dev/null
 
       - name: Build the APK and the AAB
         id: build

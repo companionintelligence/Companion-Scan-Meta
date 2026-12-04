@@ -9,17 +9,18 @@
 # to install a lower one over a higher one). Both default to quest/twa-manifest.json.
 #
 # Needs Node 18+, JDK 17 in JAVA_HOME (Bubblewrap accepts no other), and the Android
-# SDK in ANDROID_HOME with "platforms;android-32" and "build-tools;34.0.0". The app is
+# SDK in ANDROID_HOME with "platforms;android-34" and "build-tools;34.0.0". The app is
 # generated from the live site: Meta's Bubblewrap copies the web manifest and the icon
 # from https://meta.ci.computer, so deploy first. WEB_MANIFEST_URL points it at another
 # copy of the manifest for a dry run before a deploy.
 #
 # Steps, in the order `bubblewrap build` takes them: generate the Android project from
 # twa-manifest.json (`bubblewrap update`), `gradlew assembleRelease bundleRelease`, and
-# check the APK's zip alignment. In between, the notices go into the APK's assets: this
-# repository's LICENSE, NOTICE.md and THIRD_PARTY.md, and the licences of the Android
-# libraries the build includes. Signing is quest/sign.sh, kept apart so the build never
-# sees the keystore.
+# check the APK's zip alignment. In between, quest/patch-project.mjs brings the project
+# up to what the Meta Horizon Store asks (API 34 among them), and the notices go into the
+# APK's assets: this repository's LICENSE, NOTICE.md and THIRD_PARTY.md, and the licences
+# of the Android libraries the build includes. quest/check-apk.mjs then checks the APK's
+# manifest. Signing is quest/sign.sh, kept apart so the build never sees the keystore.
 set -euo pipefail
 
 out_dir=${1:?usage: quest/build.sh <out-dir> [version-code] [version-name]}
@@ -29,7 +30,7 @@ version_name=${3:-}
 quest_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(dirname "$quest_dir")
 build_tools_version=34.0.0   # the build-tools Bubblewrap 1.24.1 signs and aligns with
-platform=android-32          # compileSdkVersion of Bubblewrap's Meta Quest template
+platform=android-34          # the compileSdkVersion quest/patch-project.mjs sets
 
 fail() { echo "quest/build.sh: $*" >&2; exit 1; }
 
@@ -72,6 +73,7 @@ if command -v cygpath >/dev/null; then bw_home=$(cygpath -w "$bw_home"); fi   # 
 HOME="$bw_home" USERPROFILE="$bw_home" \
   "$quest_dir/node_modules/.bin/bubblewrap" update --skipVersionUpgrade \
   --manifest="$project/twa-manifest.json" --directory="$project"
+node "$quest_dir/patch-project.mjs" "$project"
 
 # The app's licence and notices travel inside the APK, as the PolyForm Notices clause asks.
 licences="$project/app/src/main/assets/licenses"
@@ -118,6 +120,7 @@ apk="$project/app/build/outputs/apk/release/app-release-unsigned.apk"
 aab="$project/app/build/outputs/bundle/release/app-release.aab"
 "$ANDROID_HOME/build-tools/$build_tools_version/zipalign" -c -p 4 "$apk" \
   || fail "the APK is not zip-aligned."
+AAPT2="$ANDROID_HOME/build-tools/$build_tools_version/aapt2" node "$quest_dir/check-apk.mjs" "$apk"
 
 name=$(node -e '
   const t = require(process.argv[1]);

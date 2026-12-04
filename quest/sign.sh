@@ -57,7 +57,7 @@ aab_out="$out_dir/$(basename "${aabs[0]}" -unsigned.aab).aab"
 # The APK: zip-aligned already (quest/build.sh checks), so sign it as it is.
 apksigner sign --ks "$QUEST_KEYSTORE" --ks-key-alias "$QUEST_KEY_ALIAS" \
   --ks-pass env:QUEST_KEYSTORE_PASSWORD --key-pass env:QUEST_KEY_PASSWORD \
-  --out "$apk_out" "${apks[0]}"
+  --v2-signing-enabled true --out "$apk_out" "${apks[0]}"
 rm -f "$apk_out.idsig"
 
 # The AAB: a JAR signature, as Bubblewrap and Android Studio sign bundles.
@@ -68,8 +68,11 @@ jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$QUEST_KEYSTORE" \
 # Check both signatures, and that the APK carries the certificate checked above.
 signed=$(apksigner verify --print-certs "$apk_out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | upper_colons)
 [ "$signed" = "$cert" ] || fail "the signed APK carries certificate $signed, not $cert."
-apksigner verify --verbose "$apk_out" | grep -E '^Verified using v[12] scheme.*: true' > /dev/null \
-  || fail "the APK has neither a v1 nor a v2 signature, which Horizon OS requires."
+# The Meta Horizon Store asks for APK Signature Scheme v2 or newer. For a minimum Android version past 27, apksigner
+# verify reports v3 alone, so it checks as an Android 7.0 (API 24) device would.
+apksigner verify --min-sdk-version 24 --verbose "$apk_out" \
+  | grep -E '^Verified using v2 scheme \(APK Signature Scheme v2\): true' > /dev/null \
+  || fail "the APK has no APK Signature Scheme v2 signature, which the Meta Horizon Store asks for."
 jarsigner -verify "$aab_out" | grep -q 'jar verified' || fail "the AAB signature does not verify."
 
 echo "Signed $apk_out and $aab_out"
