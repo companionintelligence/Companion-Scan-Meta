@@ -7,11 +7,13 @@ name: Quest app (APK + AAB)
 # - build: quest/build.sh generates the Android project from quest/twa-manifest.json,
 #   brings it up to what the Meta Horizon Store asks (quest/patch-project.mjs: API 34
 #   among them), builds the APK and the AAB, unsigned, and checks the APK's manifest.
-#   This job never sees a signing secret.
+#   This job never sees a signing secret. There is no throwaway-signed copy: an
+#   immersive TWA only starts when signed with the certificate the site names.
 # - sign: only when "sign" is ticked on a run from main. It runs in the quest-release
 #   environment (add required reviewers there) and signs both with the release
-#   keystore (quest/sign.sh). It refuses a keystore whose certificate is not the one
-#   the site's /.well-known/assetlinks.json names: Horizon OS would not start that app.
+#   keystore (quest/sign.sh). Without the keystore secrets it signs nothing and says so.
+#   It refuses a keystore whose certificate is not the one the site's
+#   /.well-known/assetlinks.json names: Horizon OS would not start that app.
 #
 # Nothing is published. The builds are workflow artifacts; docs/quest-app.md has the
 # secrets, the variables and the release steps.
@@ -58,6 +60,8 @@ jobs:
           exit 1
 
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -95,12 +99,19 @@ jobs:
         env:
           VERSION_CODE: ${{ inputs.version_code || github.run_number }}
           VERSION_NAME: ${{ inputs.version_name }}
+          SIGN: ${{ inputs.sign }}
         run: |
           quest/build.sh "$RUNNER_TEMP/unsigned" "$VERSION_CODE" "$VERSION_NAME"
           cp LICENSE NOTICE.md THIRD_PARTY.md "$RUNNER_TEMP/unsigned/"
           (cd "$RUNNER_TEMP/unsigned" && sha256sum -- *.apk *.aab > SHA256SUMS)
           apk=$(basename "$RUNNER_TEMP"/unsigned/*-unsigned.apk)
-          echo "name=${apk%-unsigned.apk}" >> "$GITHUB_OUTPUT"
+          name=${apk%-unsigned.apk}
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if [ "$SIGN" = true ]; then
+            echo "$name: built unsigned; the sign job signs it with the release keystore." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$name: built unsigned, because sign is off. An unsigned build does not install, and an immersive TWA only starts when signed with the certificate the site names, so no throwaway-signed copy is made." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -112,42 +123,59 @@ jobs:
   sign:
     name: Sign (release keystore)
     needs: build
-    if: inputs.sign
+    if: inputs.sign && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: quest-release
     steps:
+      - name: See whether the release keystore is there
+        id: keystore
+        env:
+          HAS_QUEST_KEYSTORE_BASE64: ${{ secrets.QUEST_KEYSTORE_BASE64 != '' }}
+          HAS_QUEST_KEYSTORE_PASSWORD: ${{ secrets.QUEST_KEYSTORE_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_QUEST_KEYSTORE_BASE64" != true ] && [ "$HAS_QUEST_KEYSTORE_PASSWORD" != true ]; then
+            said="Nothing is signed: the quest-release environment has no release keystore (QUEST_KEYSTORE_BASE64, QUEST_KEYSTORE_PASSWORD; docs/quest-app.md). The unsigned build stands."
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "$said" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::$said"
+          elif [ "$HAS_QUEST_KEYSTORE_BASE64" != true ] || [ "$HAS_QUEST_KEYSTORE_PASSWORD" != true ]; then
+            echo "::error::The release keystore is only partly set: set both QUEST_KEYSTORE_BASE64 and QUEST_KEYSTORE_PASSWORD (docs/quest-app.md)."
+            exit 1
+          else
+            echo "sign=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.keystore.outputs.sign == 'true'
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
+        if: steps.keystore.outputs.sign == 'true'
         with:
           distribution: temurin
           java-version: '17'
 
       - uses: actions/download-artifact@v4
+        if: steps.keystore.outputs.sign == 'true'
         with:
           name: ${{ needs.build.outputs.name }}-unsigned
           path: ${{ runner.temp }}/unsigned
 
       - name: Install the Android build tools
+        if: steps.keystore.outputs.sign == 'true'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" < /dev/null > /dev/null
 
       - name: Sign the APK and the AAB
+        if: steps.keystore.outputs.sign == 'true'
         env:
           QUEST_KEYSTORE_BASE64: ${{ secrets.QUEST_KEYSTORE_BASE64 }}
           QUEST_KEYSTORE_PASSWORD: ${{ secrets.QUEST_KEYSTORE_PASSWORD }}
           QUEST_KEY_PASSWORD: ${{ secrets.QUEST_KEY_PASSWORD }}
           QUEST_KEY_ALIAS: ${{ vars.QUEST_KEY_ALIAS }}
         run: |
-          missing=()
-          [ -n "$QUEST_KEYSTORE_BASE64" ] || missing+=(QUEST_KEYSTORE_BASE64)
-          [ -n "$QUEST_KEYSTORE_PASSWORD" ] || missing+=(QUEST_KEYSTORE_PASSWORD)
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing secrets in the quest-release environment: ${missing[*]}. See docs/quest-app.md."
-            exit 1
-          fi
-
           # The certificate the site names for this package: the app starts only if they match.
           package=$(jq -r .packageId quest/twa-manifest.json)
           expected=$(curl -sf "$SITE/.well-known/assetlinks.json" \
@@ -161,13 +189,14 @@ jobs:
 
           export QUEST_KEYSTORE="$RUNNER_TEMP/release.keystore"
           trap 'rm -f "$QUEST_KEYSTORE"' EXIT
-          printf '%s' "$QUEST_KEYSTORE_BASE64" | base64 --decode > "$QUEST_KEYSTORE"
+          (umask 077 && printf '%s' "$QUEST_KEYSTORE_BASE64" | base64 --decode > "$QUEST_KEYSTORE")
           EXPECTED_CERT_SHA256="$expected" quest/sign.sh "$RUNNER_TEMP/unsigned" "$RUNNER_TEMP/signed"
 
           cp "$RUNNER_TEMP"/unsigned/{LICENSE,NOTICE.md,THIRD_PARTY.md,ANDROID-LIBRARIES.txt} "$RUNNER_TEMP/signed/"
           (cd "$RUNNER_TEMP/signed" && sha256sum -- *.apk *.aab > SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
+        if: steps.keystore.outputs.sign == 'true'
         with:
           name: ${{ needs.build.outputs.name }}
           path: ${{ runner.temp }}/signed/

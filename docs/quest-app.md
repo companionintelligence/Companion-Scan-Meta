@@ -95,9 +95,13 @@ The **build** job tests the project patch and the APK check (`npm test --prefix 
 the site serves the manifest and the icon (Bubblewrap copies both from the live site, so deploy
 first), generates the Android project, and uploads
 `companion-scan-quest-<version>-<code>-unsigned` with the APK, the AAB, `LICENSE`, `NOTICE.md`,
-`THIRD_PARTY.md`, `ANDROID-LIBRARIES.txt` and `SHA256SUMS`. It never sees a signing secret.
+`THIRD_PARTY.md`, `ANDROID-LIBRARIES.txt` and `SHA256SUMS`. It never sees a signing secret. An
+unsigned build does not install, and an immersive TWA only starts when it is signed with the
+certificate the site names, so the workflow makes no throwaway-signed copy.
 
-The **sign** job runs only with `sign` ticked. It uses the `quest-release` environment, which needs:
+The **sign** job runs only with `sign` ticked, on main. With neither keystore secret in its
+environment it signs nothing and says so; with only one it fails. It uses the `quest-release`
+environment, which needs:
 
 | Kind | Name | Value |
 |---|---|---|
