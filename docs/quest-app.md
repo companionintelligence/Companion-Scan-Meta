@@ -153,7 +153,13 @@ pages ask (read 2026-12-04):
 patch stops the build if the text it replaces is not where Bubblewrap 1.24.1 puts it, and
 `npm test --prefix quest` tries them on the installed templates. After the build,
 [`quest/check-apk.mjs`](../quest/check-apk.mjs) reads the APK with `aapt2` and holds it to the same
-requirements. The app has not run on a headset since this change: work through the checks below.
+requirements. The patched project built on a Mac on 2026-12-04 and passed that check; the app has not
+run on a headset since this change, so work through the checks below.
+
+The APK and the AAB carry Meta's prebuilt native libraries (`libovrplatformloader.so`,
+`libpsdk_jni.so`, `libc++_shared.so`), whose 64-bit load segments are aligned for 4 KB memory pages.
+Google Play asks 16 KB pages of updates from 2027-02-01, so this AAB is not ready for Google Play.
+Meta's release manifest page does not ask for them.
 
 ### What the APK contains, and under which licences
 
