@@ -614,13 +614,15 @@ npm run deploy                               # vite build && wrangler deploy
 ### From GitHub Actions
 
 `deploy.yml` does the same from GitHub. Automatic workflow runs are gated off here
-([docs/CI.md](docs/CI.md)), so it runs only when started:
+([docs/CI.md](docs/CI.md)), so it runs only when started, and it deploys only with its
+`deploy` input on, from `main`. With it off, the default, the run is a dry run: it
+installs and builds the site, and deploys nothing.
 
 ```bash
-gh workflow run deploy.yml --repo companionintelligence/CI-Spatial-Web-Meta --ref main
+gh workflow run deploy.yml --repo companionintelligence/CI-Spatial-Web-Meta --ref main -f deploy=true
 ```
 
-It needs:
+It needs the first of these for any run, and the two secrets to deploy:
 
 1. **Read access to the org's packages.** `npm ci` (in `deploy.yml` and `ci.yml`) reads the
    five packages with the run's `GITHUB_TOKEN`, which works only while each package grants
@@ -634,10 +636,11 @@ It needs:
    `meta.ci.computer` custom domain can attach.
 3. **`CLOUDFLARE_ACCOUNT_ID`**, a repository secret.
 
-The workflow checks the two secrets before it installs anything, and after the deploy it
-checks that `/`, `/api/health` and `/robots.txt` answer on https://meta.ci.computer. The
-OAuth/default-server build variables from `.env.example` are optional and read from
-**Variables** in the same repo settings tab if you want them baked into the deployed build.
+With `deploy` on, the workflow checks the two secrets before it installs anything, and
+after the deploy it checks that `/`, `/api/health` and `/robots.txt` answer on
+https://meta.ci.computer. The OAuth/default-server build variables from `.env.example`
+are optional and read from **Variables** in the same repo settings tab if you want them
+baked into the build.
 
 <!-- companion-hub-readme-deep-review -->
 

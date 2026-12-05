@@ -42,7 +42,7 @@
   "isMetaQuest": true,
   "horizonOSAppMode": "immersive",
   "fullScopeUrl": "https://meta.ci.computer/",
-  "minSdkVersion": 23,
+  "minSdkVersion": 32,
   "orientation": "default",
   "fingerprints": [],
   "additionalTrustedOrigins": [],
