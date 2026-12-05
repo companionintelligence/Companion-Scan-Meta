@@ -613,10 +613,10 @@ npm run deploy                               # vite build && wrangler deploy
 
 ### From GitHub Actions
 
-`deploy.yml` does the same from GitHub. Automatic workflow runs are gated off here
-([docs/CI.md](docs/CI.md)), so it runs only when started, and it deploys only with its
-`deploy` input on, from `main`. With it off, the default, the run is a dry run: it
-installs and builds the site, and deploys nothing.
+`deploy.yml` does the same from GitHub. Automatic workflow runs are gated off here for
+every workflow but the spec check ([docs/CI.md](docs/CI.md)), so it runs only when started,
+and it deploys only with its `deploy` input on, from `main`. With it off, the default, the
+run is a dry run: it installs and builds the site, and deploys nothing.
 
 ```bash
 gh workflow run deploy.yml --repo companionintelligence/CI-Spatial-Web-Meta --ref main -f deploy=true

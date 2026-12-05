@@ -1,0 +1,72 @@
+#:schema https://raw.githubusercontent.com/companionintelligence/CI-Agent-Sync/main/integrations/verification/specs.schema.json
+# Spec registry: the formal and executable specifications this repo keeps.
+# The format is CI-Agent-Sync's (docs/verification.md there). Check it with `agentctl spec validate --repo .`.
+version = 1
+repo = "Companion-Scan-Meta"
+
+[[spec]]
+id = "capture"
+title = "Camera opt-in and capture presses: a frame is read only while the camera is on, and a keyframe leaves only with the consent"
+kind = "state-machine"
+tool = "quint"
+status = "draft"
+gate = "advisory"
+artefacts = ["spec/capture/index.md"]
+covers = [
+  "webxr-ar-ai/src/privacy/capturePolicy.js",
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/scan/payload.js",
+  "webxr-ar-ai/src/input/ControllerInputSystem.js",
+  "webxr-ar-ai/src/app/AppState.js",
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/cv/CaptureEncoder.js",
+  "webxr-ar-ai/src/scan/LocalScanClient.js",
+  "webxr-ar-ai/package.json",
+]
+requires = ["node", "quint"]
+check = ["agentctl", "spec", "verify", "--only", "capture"]
+properties = [
+  "alwaysCameraOffWhenTheAppOpens",
+  "alwaysLeavingArTurnsTheCameraOff",
+  "alwaysConsentRecordedExactlyWhileTheCameraIsOn",
+  "alwaysPressWithCameraOffReadsNoFrame",
+  "alwaysKeyframeLeavesWithCameraOnAndConsent",
+  "alwaysRoomSetupOnlyFromAPressWithTheCameraOn",
+  "sometimesScenePinsOnly",
+  "sometimesKeyframeSent",
+  "sometimesKeyframeHeldBack",
+  "sometimesRoomSetupStarted",
+]
+notes = "Literate Quint model in spec/capture/index.md. agentctl spec check typechecks it and runs its always and sometimes rules; agentctl spec verify, this entry's check, parses a literate spec only. Draft until the owner signs it off in spec/lock.json."
+
+[[spec]]
+id = "localscan"
+title = "Local scan: keyframes go only to a host on this network, with the camera consent"
+kind = "state-machine"
+tool = "quint"
+status = "draft"
+gate = "advisory"
+artefacts = ["spec/localscan/index.md"]
+covers = [
+  "webxr-ar-ai/src/scan/LocalScanClient.js",
+  "webxr-ar-ai/src/net/localOnly.js",
+  "webxr-ar-ai/src/scan/payload.js",
+  "webxr-ar-ai/src/main.js",
+  "cv-server/localscan/api.py",
+  "cv-server/localscan/contract.py",
+  "cv-server/localscan/store.py",
+]
+requires = ["node", "quint"]
+check = ["agentctl", "spec", "verify", "--only", "localscan"]
+properties = [
+  "alwaysRequestsStayOnThisNetwork",
+  "alwaysRequestsCarryTheConsent",
+  "alwaysKeptKeyframesHaveConsent",
+  "alwaysAppendsGoToAScanTheServerHas",
+  "sometimesRefusedOffNetwork",
+  "sometimesServerRefusedWithoutConsent",
+  "sometimesKeyframeAppended",
+  "sometimesScanStartedAgain",
+]
+notes = "Literate Quint model in spec/localscan/index.md. agentctl spec check typechecks it and runs its always and sometimes rules; agentctl spec verify, this entry's check, parses a literate spec only. Draft until the owner signs it off in spec/lock.json."

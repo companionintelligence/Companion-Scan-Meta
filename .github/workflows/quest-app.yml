@@ -2,7 +2,7 @@ name: Quest app (APK + AAB)
 
 # Builds the Companion Scan Quest app: https://meta.ci.computer packaged for Meta
 # Horizon OS with Meta's Bubblewrap (quest/, docs/quest-app.md). Manual only, like
-# every workflow in this repository (docs/CI.md).
+# every workflow in this repository but the spec check (docs/CI.md).
 #
 # - build: quest/build.sh generates the Android project from quest/twa-manifest.json,
 #   brings it up to what the Meta Horizon Store asks (quest/patch-project.mjs: API 34
