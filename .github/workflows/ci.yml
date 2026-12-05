@@ -26,7 +26,10 @@ concurrency:
 jobs:
   web:
     name: Web (unit + e2e + build)
-    runs-on: ubuntu-latest
+    # Playwright 1.58 can't install browsers on Ubuntu 26.04, which ubuntu-latest moved to
+    # in GitHub's rollout of 19 Oct to 19 Nov 2026 (actions/runner-images#14748).
+    # 1.61 and later can, so move back to ubuntu-latest after upgrading.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: webxr-ar-ai
