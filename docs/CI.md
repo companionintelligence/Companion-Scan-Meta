@@ -1,8 +1,13 @@
 # Running CI for this repo
 
-Automatic workflow triggers in this repository are **gated**: pushing does not
-start a GitHub-hosted run any more. Checks run on local hardware, and the
-workflows that remain are started deliberately.
+Automatic workflow triggers in this repository are **gated**, apart from the
+spec check: pushing does not start any other GitHub-hosted run any more. Checks
+run on local hardware, and the other workflows are started deliberately.
+
+`spec-check.yml` runs on every pull request, on pushes to `main`, and by hand
+(`gh workflow run spec-check.yml --ref <branch>`). It costs nothing: the
+repository is public, and its job runs on `ubuntu-24.04`, a standard
+GitHub-hosted runner, which GitHub does not bill for public repositories.
 
 Why: GitHub Actions was costing the org $563/month, almost all of it hosted
 compute for checks that run just as well on hardware we already own.
@@ -20,7 +25,16 @@ Default branch: `main`
 
 ### Test locally
 
-_No local checks detected._
+```bash
+ci-local run --repo Companion-Scan-Meta
+```
+
+### Spec checks
+
+From `.agent-configs/specs.toml`. Run only these with `ci-local run --repo Companion-Scan-Meta --only spec`. A required check fails the run; an advisory one is reported as a warning.
+
+- `spec:capture` (advisory): `agentctl spec verify --only capture`
+- `spec:localscan` (advisory): `agentctl spec verify --only localscan`
 
 ### Run a check workflow on GitHub
 
@@ -29,3 +43,9 @@ _No local checks detected._
 ```bash
 gh workflow run ci.yml --repo companionintelligence/CI-WebXR-Scan-Meta --ref main
 ```
+
+### Still automatic
+
+These run without being asked - no action needed:
+
+- `spec-check.yml` on pull_request, push
