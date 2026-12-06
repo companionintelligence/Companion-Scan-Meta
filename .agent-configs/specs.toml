@@ -70,3 +70,399 @@ properties = [
   "sometimesScanStartedAgain",
 ]
 notes = "Literate Quint model in spec/localscan/index.md. agentctl spec check typechecks it and runs its always and sometimes rules; agentctl spec verify, this entry's check, parses a literate spec only. Draft until the owner signs it off in spec/lock.json."
+
+# Planned entries for Companion-Scan-Meta, in priority order: the next behaviours to model.
+# A planned entry never runs and never gates.
+
+[[spec]]
+id = "frame-destinations"
+title = "Every path that sends a camera frame or a scan export goes only to a host on this network"
+kind = "state-machine"
+tool = "quint"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/cv/CvServerClient.js",
+  "webxr-ar-ai/src/export/GltfSyncClient.js",
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/app/AppState.js",
+  "webxr-ar-ai/src/net/ServerConnection.js",
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/viewer/main.js",
+  "webxr-ar-ai/src/input/ControllerInputSystem.js",
+  "webxr-ar-ai/vite.config.js",
+]
+notes = "Model where the scan server address comes from (build default, saved by the app or the viewer, a link, or none for the page's own origin), the address each client holds, the development proxy's target, the server's model list and the chosen preset, and check that every request carrying a frame or an export goes to a local host, and a frame only with the camera consent. A same-origin request counts as local only when the page's host and any proxy target are local."
+
+[[spec]]
+id = "local-host-classifier"
+title = "Only loopback, private and link-local addresses and local names count as this network"
+kind = "invariant"
+tool = "lemmascript"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/net/localOnly.js",
+]
+notes = "LemmaScript contracts on the host test: it accepts loopback, private, unique-local and link-local addresses, the loopback name and names ending in .localhost or .local, and refuses every other host and anything it cannot parse. The localscan and frame-destinations models take this test as given, so it is modelled early, next to frame-destinations."
+
+[[spec]]
+id = "rec-indicator"
+title = "Every panel shows REC exactly while the camera is on, and names where the frames go"
+kind = "ui-flow"
+tool = "bombadil"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/ui/WristHUD.js",
+  "webxr-ar-ai/src/privacy/capturePolicy.js",
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/net/ServerConnection.js",
+  "webxr-ar-ai/src/app/AppState.js",
+]
+notes = "A Bombadil suite on the desktop overlay, against a stubbed scan server, drives the camera toggle, the preset and the server address, and checks that REC shows exactly while the camera is on and names the host of the next frame request. The wrist panel draws on a canvas, so a property test over the rows WristHUD draws checks the same rule there."
+
+[[spec]]
+id = "room-and-session-filing"
+title = "Each keyframe is filed under the room shown when it was captured, and a scan holds one session and one room"
+kind = "state-machine"
+tool = "quint"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/scan/hierarchy.js",
+  "webxr-ar-ai/src/scan/LocalScanClient.js",
+  "webxr-ar-ai/src/scan/payload.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/ui/WristHUD.js",
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/app/AppState.js",
+  "cv-server/localscan/api.py",
+  "cv-server/localscan/store.py",
+]
+notes = "Model the room name and id, the headset session id, the scan id the client holds and the server's scans through saving a room name, entering and leaving AR, reload, Clear Scan, capture and a server 404, and check that every stored keyframe sits in a scan whose room and session were in force at capture. Two room names share an id only when they differ in nothing but letter case, spaces and punctuation."
+
+[[spec]]
+id = "pin-identity"
+title = "A pin merges only with the pin for the same surface or detection"
+kind = "state-machine"
+tool = "quint"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/spatial/SpatialPinManager.js",
+  "webxr-ar-ai/src/spatial/SpatialPin.js",
+  "webxr-ar-ai/src/pipeline/PipelineA.js",
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/spatial/ScanStorage.js",
+]
+notes = "Model the pins with their source, track id, label and position, the id counters and what storage holds, through scene updates, captures, saves, reloads and restores, and check that every field of a merged pin comes from one surface or one detection. Pins are what the headset shows and every export carries, so each must stay true to one real object."
+
+[[spec]]
+id = "cv-server-boundary"
+title = "The scan server answers every route but /healthz only with the exact token, and lets browsers in only from listed origins"
+kind = "invariant"
+tool = "dafny"
+status = "planned"
+covers = [
+  "cv-server/localscan/security.py",
+  "cv-server/main.py",
+  "cv-server/localscan/api.py",
+]
+notes = "A Dafny reference model of the request gate, path, method and header in and admit or refuse out, with lemmas that only preflights and /healthz pass without the exact token, no origin outside the list gets an allow header, and the list never holds the wildcard. A differential test runs the model against the middleware and the routes."
+
+[[spec]]
+id = "cv-server-network-reach"
+title = "The scan server listens on loopback unless told otherwise, and opens no outbound connection while it serves"
+kind = "invariant"
+tool = "property"
+status = "planned"
+covers = [
+  "cv-server/serve.py",
+  "cv-server/Dockerfile",
+  "cv-server/docker-compose.yml",
+  "cv-server/main.py",
+  "cv-server/localscan/detectors.py",
+  "cv-server/localscan/api.py",
+]
+notes = "Property tests rather than proofs, since this is about sockets and settings: read the default host in serve.py, the container's host setting and the compose port mapping, then start the server with outbound sockets refused and call every route with each detector and model. Scans and keyframes stay on this network only if the server does."
+
+[[spec]]
+id = "cv-token-binding"
+title = "The scan server token is sent only to the server it was saved for"
+kind = "invariant"
+tool = "lemmascript"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/net/ServerConnection.js",
+  "webxr-ar-ai/src/cv/CvServerClient.js",
+  "webxr-ar-ai/src/scan/LocalScanClient.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/viewer/main.js",
+  "webxr-ar-ai/src/main.js",
+]
+notes = "Pure core: the request URL, the saved token and the origin it was saved for in, a header or none out, with contracts that a header goes only when the request's origin equals the token's origin and that no token is kept once the address moves to another origin. Every client in every open page passes the URL it is about to fetch, and a link that sets a server and a token binds the token to that server."
+
+[[spec]]
+id = "memory-discovery"
+title = "Memory server discovery sends the sign-in token only to a Portal-listed server the user picked"
+kind = "protocol"
+tool = "quint"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/worker/index.js",
+  "webxr-ar-ai/src/worker/rules.js",
+  "webxr-ar-ai/src/net/PortalSession.js",
+  "webxr-ar-ai/src/net/ftueModel.js",
+  "webxr-ar-ai/src/net/ServerConnection.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/net/localOnly.js",
+]
+notes = "Model the app, the Worker, the Portal and listed and unlisted memory servers: listing contacts no server, a check runs only when the user asks and carries no credential, the ID token goes past the Worker only to a listed server the user chose, over https or loopback http, with no redirect followed, and the access token goes only to the Worker and the Portal. The Worker admits any listed server and the app sends only the chosen one, so the model keeps both checks."
+
+[[spec]]
+id = "portal-sign-in"
+title = "Portal sign-in completes only for the tab that started it"
+kind = "protocol"
+tool = "quint"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/net/PortalSession.js",
+  "webxr-ar-ai/src/worker/index.js",
+  "webxr-ar-ai/src/worker/rules.js",
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/viewer/main.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+]
+notes = "Model the tab, the Worker and the Portal through begin, a return with a code or an error, the code exchange, the identity check, expiry and sign out: no session exists without this tab's saved state, each verifier is used once, the return address is the site root or a loopback root, no refresh token reaches the browser, an error return ends the attempt with a message, and a session ends at expiry or when the Portal refuses it. After sign out in the app or the viewer, neither page holds a session, a scan server token or a chosen memory server."
+
+[[spec]]
+id = "local-persistence"
+title = "Stored pins and room geometry change only by a newer save or by Clear Scan, and a failed save is shown"
+kind = "state-machine"
+tool = "quint"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/spatial/ScanStorage.js",
+  "webxr-ar-ai/src/spatial/GeometryStore.js",
+  "webxr-ar-ai/src/export/SceneGeometrySnapshot.js",
+  "webxr-ar-ai/src/spatial/ScanAnchorRoot.js",
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/spatial/SpatialPinManager.js",
+]
+notes = "Model pins and geometry in memory and in each store, pending saves and a storage limit, through capture, save, a failed save, Clear Scan, Clear Scan while a capture is in flight, reload and an unreadable store, and check that after a reload the stores hold the last successful save, or nothing after a clear, and that a capture started before Clear Scan adds nothing after it. A failed save or an unreadable store is shown to the user and loses nothing else."
+
+[[spec]]
+id = "detection-provenance"
+title = "Every detection keeps its detector id from the server to the pin, the export and the report"
+kind = "data-contract"
+tool = "property"
+status = "planned"
+covers = [
+  "cv-server/localscan/detectors.py",
+  "cv-server/localscan/api.py",
+  "cv-server/localscan/contract.py",
+  "cv-server/main.py",
+  "webxr-ar-ai/src/scan/LocalScanClient.js",
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/spatial/SpatialPin.js",
+  "webxr-ar-ai/src/export/GltfExporter.js",
+  "webxr-ar-ai/src/export/ScanReport.js",
+]
+notes = "Generate server results from each detector, run them through placement and export, and check the detector id on every pin, glTF node and report line, the same ids after an export is parsed back, and a health check that names the detector that runs; for the Florence, GDino and SAM2 presets the preset's model id stands for the detector. A placeholder box must never pass for a real detection."
+
+[[spec]]
+id = "privacy-doc-claims"
+title = "Each privacy, token and room-scan sentence in the docs matches the code and cites the check behind it"
+kind = "doc-claims"
+tool = "other"
+status = "planned"
+covers = [
+  "README.md",
+  "architecture.md",
+  "docs/data-contract.md",
+  "docs/headset-testing.md",
+  "docs/quest-app.md",
+  "docs/quest-capture-gltf.md",
+  "docs/tutorial-scan-your-home.md",
+  "docs/integration/ci-platform.md",
+  "cv-server/README.md",
+]
+notes = "A doc-claims entry has no checker of its own: each sentence about where frames, scans or tokens go, when the camera or Space Setup starts, which routes need the token, or what Clear Scan and sign out remove gets a claim id and cites the spec id or test behind it. Users and operators decide what to allow from these pages, so each claim must match the code."
+
+[[spec]]
+id = "viewer-untrusted-text"
+title = "The viewer shows text from a scan file or the server's list as text, never as markup"
+kind = "ui-flow"
+tool = "bombadil"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/viewer/main.js",
+  "webxr-ar-ai/src/viewer/scanParser.js",
+  "webxr-ar-ai/src/viewer/scanMetadata.js",
+  "webxr-ar-ai/viewer.html",
+]
+notes = "Stub the server's file list and load generated scan files whose strings hold markup, then check that every string from a scan file or the server's list that the page shows appears verbatim as text and that the page gains no elements beyond those the pins and stats need. A scan file can come from anyone."
+
+[[spec]]
+id = "scan-store"
+title = "The scan server's store changes only by a whole request, and keeps every file inside its data folder"
+kind = "state-machine"
+tool = "quint"
+status = "planned"
+covers = [
+  "cv-server/localscan/store.py",
+  "cv-server/localscan/api.py",
+  "cv-server/localscan/contract.py",
+]
+notes = "Model each scan's record and keyframe files through create, an append whose keyframe fails part way, discard, list and a damaged record, and check that files and record agree, keyframe and detection ids stay dense and in order, every path stays under the data folder and one damaged record never hides the others. A stateful property test of the store ties the model to the code."
+
+[[spec]]
+id = "gltf-store"
+title = "An uploaded export is kept under one safe name in the store and never replaces another"
+kind = "invariant"
+tool = "dafny"
+status = "planned"
+covers = [
+  "cv-server/main.py",
+  "webxr-ar-ai/src/export/GltfSyncClient.js",
+  "webxr-ar-ai/src/main.js",
+]
+notes = "A Dafny model of the name rule proves that the stored name is one path part inside the store and differs from every name already stored. A property test against the route checks the rest: an upload cut off part way leaves no file under its name, two uploads of one name keep both, and the reply holds the stored name and no server path."
+
+[[spec]]
+id = "quest-package-identity"
+title = "The Quest package, its signing certificate and the site's asset links always agree"
+kind = "data-contract"
+tool = "property"
+status = "planned"
+covers = [
+  "quest/twa-manifest.json",
+  "quest/build.sh",
+  "quest/sign.sh",
+  "quest/check-apk.mjs",
+  "quest/patch-project.mjs",
+  "webxr-ar-ai/src/worker/rules.js",
+  "webxr-ar-ai/src/worker/index.js",
+  "webxr-ar-ai/wrangler.toml",
+  ".github/workflows/quest-app.yml",
+]
+notes = "Read the manifest, the Worker settings and the Quest workflow, and check that the package ids match, the asset links list exactly the configured certificates, release signing runs only from main and refuses any certificate the asset links do not name, and the package asks for no microphone. The site vouches only for the package and certificate the app is built and signed with."
+
+[[spec]]
+id = "export-contract"
+title = "Exported scans follow one format that the viewer reads back without loss"
+kind = "data-contract"
+tool = "effect-schema"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/export/GltfExporter.js",
+  "webxr-ar-ai/src/export/ScanReport.js",
+  "webxr-ar-ai/src/export/GltfDownload.js",
+  "webxr-ar-ai/src/viewer/scanParser.js",
+  "webxr-ar-ai/src/viewer/scanMetadata.js",
+  "webxr-ar-ai/src/viewer/main.js",
+]
+notes = "An Effect Schema for the companion_scan block, with path-exact errors, a generated JSON Schema and each pin's detector id as detection-provenance needs: every export carries both pin positions, the anchor id and floorplan bounds in one frame that leaves out fallback placements. Round trip: export, parse, edit one pin and export again, and only that pin and the bounds differ, in a file with exactly one companion_scan block."
+
+[[spec]]
+id = "degraded-paths"
+title = "A capture or an export keeps the user's work when the scan server fails"
+kind = "ui-flow"
+tool = "bombadil"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/main.js",
+  "webxr-ar-ai/src/export/GltfDownload.js",
+  "webxr-ar-ai/src/export/GltfSyncClient.js",
+  "webxr-ar-ai/src/cv/CvServerClient.js",
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/ui/DesktopOverlay.js",
+  "webxr-ar-ai/src/scan/LocalScanClient.js",
+  "webxr-ar-ai/src/ui/WristHUD.js",
+]
+notes = "Stub the scan server to time out, refuse or fail, and check that scene pins remain after each capture, the file and report are saved on the device before any upload, busy always clears and the status line names the step that failed. Busy shows only on the wrist panel's canvas, so read it through the page's test hook or a DOM mirror."
+
+[[spec]]
+id = "site-release"
+title = "The deploy workflow deploys only on a manual run from main, and every static page is served with the content policy"
+kind = "data-contract"
+tool = "property"
+status = "planned"
+covers = [
+  ".github/workflows/deploy.yml",
+  "webxr-ar-ai/public/_headers",
+  "webxr-ar-ai/wrangler.toml",
+]
+notes = "Parse the workflow and the headers file, and check that the deploy job runs only when started by hand from main with deploy turned on, and that every static path gets a policy that runs scripts only from the site itself, refuses framing and turns the microphone off. Cloudflare Workers Builds and npm run deploy are separate deploy paths, so this entry speaks only for the GitHub workflow."
+
+[[spec]]
+id = "stored-format-versions"
+title = "A stored or exported scan is read only at a format version the reader knows"
+kind = "data-contract"
+tool = "effect-schema"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/spatial/ScanStorage.js",
+  "webxr-ar-ai/src/spatial/GeometryStore.js",
+  "webxr-ar-ai/src/export/GltfExporter.js",
+  "webxr-ar-ai/src/viewer/scanParser.js",
+  "webxr-ar-ai/src/viewer/scanMetadata.js",
+  "cv-server/localscan/contract.py",
+  "cv-server/localscan/store.py",
+]
+notes = "Effect Schemas keyed on the version of the pin store (1), the geometry record (1), the companion_scan block (1.1) and the server's scan record (contract 1.2), with properties that a known version decodes and round-trips, an unknown version fails at the version path, and a refused record stays in storage as it was. Scans outlive the app version that wrote them, so a reader must never act on a format it does not know."
+
+[[spec]]
+id = "worker-address-rules"
+title = "The Worker accepts only safe sign-in return addresses and memory server addresses"
+kind = "invariant"
+tool = "lemmascript"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/worker/rules.js",
+]
+notes = "LemmaScript contracts, with unread annotations set to error, on isAllowedRedirect, memoryBase and parseCertFingerprints: a return address is the site root or a loopback root with no query or fragment, a memory server address is https or loopback http with no credentials, query or fragment, and fingerprints parse to one exact form. The sign-in and discovery models take these rules as given."
+
+[[spec]]
+id = "scan-contract"
+title = "Client payloads and the published schemas always match the scan contract"
+kind = "data-contract"
+tool = "effect-schema"
+status = "planned"
+covers = [
+  "cv-server/localscan/contract.py",
+  "cv-server/scripts/export_contract.py",
+  "webxr-ar-ai/src/scan/payload.js",
+  "webxr-ar-ai/src/scan/planes.js",
+  "webxr-ar-ai/src/scan/hierarchy.js",
+  "webxr-ar-ai/src/cv/CaptureEncoder.js",
+  "contracts/**",
+]
+notes = "An Effect Schema that mirrors the server's contract, checked against the committed JSON Schemas, with property tests that generated captures always decode within the limits and that the plane list holds at most the limit, largest first. Every capture depends on the server accepting the payload, and other clients build on the published schemas."
+
+[[spec]]
+id = "placement"
+title = "A detection is placed on the camera ray through its box, on a scene surface when one is hit"
+kind = "algorithm"
+tool = "property"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/pipeline/PipelineB.js",
+  "webxr-ar-ai/src/pipeline/SceneRaycaster.js",
+  "webxr-ar-ai/src/pipeline/cameraCalibration.js",
+  "webxr-ar-ai/src/scan/payload.js",
+]
+notes = "Generate poses, fields of view, boxes, planes and meshes, and check that each pin lies on the ray from the capture pose through its box centre, on the first plane or mesh the ray meets within 10 m, or else is marked as a fallback with lower placement confidence. Floating-point geometry suits property tests better than proofs."
+
+[[spec]]
+id = "ar-session-start"
+title = "AR starts by itself only in the Quest app, and always with passthrough"
+kind = "invariant"
+tool = "lemmascript"
+status = "planned"
+covers = [
+  "webxr-ar-ai/src/app/arSession.js",
+  "webxr-ar-ai/src/app/questApp.js",
+  "webxr-ar-ai/src/main.js",
+]
+notes = "LemmaScript contracts on shouldEnterArOnLoad: no automatic start in a browser tab, where AR is unsupported, or on a load that returns from sign-in with a code or an error. A property test with a fake XR system checks startArSession: the requested mode is always immersive-ar, so the user always sees the room, and a failed setup ends the session."
