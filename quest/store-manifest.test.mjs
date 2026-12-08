@@ -51,7 +51,7 @@ const badging = [
   "install-location:'auto'",
   "minSdkVersion:'32'",
   "targetSdkVersion:'34'",
-  "application: label='Companion Scan Quest' icon='res/mipmap.png'",
+  "application: label='Scan Mapper' icon='res/mipmap.png'",
   "meta-data: name='com.oculus.supportedDevices' value='quest3|quest3s'",
   "  uses-feature: name='android.hardware.vr.headtracking' version='1'",
 ].join('\n');

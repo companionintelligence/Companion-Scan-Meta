@@ -22,7 +22,7 @@ describe('web app manifest', () => {
   it('describes the whole site as one standalone app', () => {
     expect(manifest).toMatchObject({
       id: '/',
-      name: 'Companion Scan Quest',
+      name: 'Scan Mapper',
       start_url: '/',
       scope: '/',
       display: 'standalone',
@@ -39,13 +39,16 @@ describe('web app manifest', () => {
     expect(manifest.theme_color).toBe(canon.dark.background.hex);
   });
 
-  it('points only at icons scripts/sync-brand.mjs copies from the brand package', () => {
+  it('points at the app\'s own icons, committed in public/ at the sizes they claim', () => {
     const sizes = manifest.icons.map((icon) => icon.sizes);
     expect(sizes).toContain('512x512');
     expect(manifest.icons.some((icon) => icon.purpose === 'maskable')).toBe(true);
     for (const icon of manifest.icons) {
       expect(icon.type).toBe('image/png');
-      expect(syncBrand).toContain(`'${icon.src.replace(/^\//, '')}']`);
+      // sync-brand.mjs writes the company mark's files; the app's icons are not among them.
+      expect(syncBrand).not.toContain(`'${icon.src.replace(/^\//, '')}']`);
+      const png = readFileSync(new URL(`../../public${icon.src}`, import.meta.url));
+      expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);
     }
   });
 });
@@ -75,7 +78,8 @@ describe('Bubblewrap project (quest/twa-manifest.json)', () => {
   it('carries the names and icon of the web app manifest', () => {
     expect(twa.name).toBe(manifest.name);
     expect(twa.launcherName).toBe(manifest.short_name);
-    expect(twa.iconUrl).toBe(`${SITE}/icon-512.png`);
+    expect(twa.iconUrl).toBe(`${SITE}/app-icon-512.png`);
+    expect(twa.maskableIconUrl).toBe(`${SITE}/app-icon-maskable-512.png`);
     expect(twa.backgroundColor).toBe(manifest.background_color);
   });
 

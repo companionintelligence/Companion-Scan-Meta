@@ -79,10 +79,10 @@ jobs:
           npm ci --prefix quest --no-audit --no-fund --loglevel=error
           npm test --prefix quest
 
-      - name: Check that the site serves the web manifest and the icon
+      - name: Check that the site serves the web manifest and the icons
         run: |
-          # Bubblewrap copies both into the app from the live site, so deploy first.
-          for path in /manifest.webmanifest /icon-512.png; do
+          # Bubblewrap copies them into the app from the live site, so deploy first.
+          for path in /manifest.webmanifest /app-icon-512.png /app-icon-maskable-512.png; do
             status=$(curl -s -o /dev/null -w '%{http_code}' "$SITE$path")
             if [ "$status" != 200 ]; then
               echo "::error::$SITE$path answers $status. Deploy the site from main first (README, Deploy)."

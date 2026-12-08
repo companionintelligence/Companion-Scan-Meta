@@ -56,10 +56,11 @@ The page does this in `src/app/questApp.js` and `src/app/arSession.js`:
 
 ## What the site serves for the app
 
-- **`/manifest.webmanifest`**, linked from `index.html`: name, `start_url` and `scope` `/`,
-  `display: standalone`, the canon dark background, and the 192 and 512 px icons that
-  `scripts/sync-brand.mjs` copies from `@companionintelligence/assets` (the 512 px icon doubles as
-  the maskable one; the brand package's own maskable icon is the same file).
+- **`/manifest.webmanifest`**, linked from `index.html`: the name, **Scan Mapper**, `start_url` and
+  `scope` `/`, `display: standalone`, the canon dark background, and the app's own icons in
+  `webxr-ar-ai/public/`: `app-icon-192.png`, `app-icon-512.png` and `app-icon-maskable-512.png`.
+  They are the Companion Scan reticle with a MAP badge, drawn from `scripts/icon-source/` in
+  Companion-Scan, whose README ("Builds") lists every Scan app.
 - **`/.well-known/assetlinks.json`**, from the Worker (`src/worker/rules.js`, `assetLinks`). Horizon
   OS will not start an immersive app unless this file names the app's package and the SHA-256
   fingerprint of the certificate it is signed with. The Worker builds it from two settings in
@@ -92,7 +93,7 @@ gh workflow run quest-app.yml --repo companionintelligence/CI-Spatial-Web-Meta -
 | `sign` | Sign with the release keystore. Main only. |
 
 The **build** job tests the project patch and the APK check (`npm test --prefix quest`), checks that
-the site serves the manifest and the icon (Bubblewrap copies both from the live site, so deploy
+the site serves the manifest and the icons (Bubblewrap copies them from the live site, so deploy
 first), generates the Android project, and uploads
 `companion-scan-quest-<version>-<code>-unsigned` with the APK, the AAB, `LICENSE`, `NOTICE.md`,
 `THIRD_PARTY.md`, `ANDROID-LIBRARIES.txt` and `SHA256SUMS`. It never sees a signing secret. An

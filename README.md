@@ -15,6 +15,8 @@
 
 **Companion Intelligence** · Quest 3 local world/space mapper — combines **WebXR Scene Understanding** with a **local CV server** (Grounding DINO, SAM 2, Florence-2) to produce a glTF export (plus a Markdown scan report) with rich spatial metadata, re-localizable across sessions via a **persistent WebXR anchor**.
 
+<img src="webxr-ar-ai/public/app-icon-192.png" width="44" alt="Scan Mapper icon"> Installed on a headset, as a [Quest app](docs/quest-app.md) or from the browser, it is **Scan Mapper**. [Companion-Scan's list of builds](https://github.com/companionintelligence/Companion-Scan#builds) names every Scan app.
+
 [![Scan loaded in the desktop viewer](docs/images/viewer-scan.png)](docs/tutorial-scan-your-home.md)
 
 📖 **New here? Follow the [step-by-step tutorial: scan your home into a 3D glTF](docs/tutorial-scan-your-home.md).**
