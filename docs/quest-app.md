@@ -60,7 +60,8 @@ The page does this in `src/app/questApp.js` and `src/app/arSession.js`:
   `scope` `/`, `display: standalone`, the canon dark background, and the app's own icons in
   `webxr-ar-ai/public/`: `app-icon-192.png`, `app-icon-512.png` and `app-icon-maskable-512.png`.
   They are the Companion Scan reticle with a MAP badge, drawn from `scripts/icon-source/` in
-  Companion-Scan, whose README ("Builds") lists every Scan app.
+  Companion-Scan by `node scripts/generate-icons.mjs others <dir>`; its README ("Builds") lists
+  every Scan app.
 - **`/.well-known/assetlinks.json`**, from the Worker (`src/worker/rules.js`, `assetLinks`). Horizon
   OS will not start an immersive app unless this file names the app's package and the SHA-256
   fingerprint of the certificate it is signed with. The Worker builds it from two settings in
