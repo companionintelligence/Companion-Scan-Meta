@@ -59,7 +59,7 @@ The page does this in `src/app/questApp.js` and `src/app/arSession.js`:
 - **`/manifest.webmanifest`**, linked from `index.html`: the name, **Scan Mapper**, `start_url` and
   `scope` `/`, `display: standalone`, the canon dark background, and the app's own icons in
   `webxr-ar-ai/public/`: `app-icon-192.png`, `app-icon-512.png` and `app-icon-maskable-512.png`.
-  They are the Companion Scan reticle with a MAP badge, drawn from `scripts/icon-source/` in
+  They are the Companion Scan room icon with a MAP badge, drawn from `scripts/icon-source/` in
   Companion-Scan by `node scripts/generate-icons.mjs others <dir>`; its README ("Builds") lists
   every Scan app.
 - **`/.well-known/assetlinks.json`**, from the Worker (`src/worker/rules.js`, `assetLinks`). Horizon
