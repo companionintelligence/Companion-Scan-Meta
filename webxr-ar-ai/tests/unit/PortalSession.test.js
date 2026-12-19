@@ -15,6 +15,7 @@ import {
   finishSignIn,
   getSession,
   isEd25519Only,
+  memoryAcceptsMlDsa,
   pkceChallenge,
   portalConfig,
   randomToken,
@@ -330,11 +331,17 @@ describe('post-quantum tokens (Companion Hub ADR 004, decision 6)', () => {
     'companionScan.portalSession': JSON.stringify({ accessToken: 'a', idToken, expiresAt: 1e15 }),
   });
   const refused = () => vi.fn(async () => jsonResponse({ url: MEMORY, llm: { ok: false, status: 401, models: [] } }));
-  const exchangeBody = async ({ local, now, memoryUrl = MEMORY }) => {
-    const fetchFn = vi.fn(async () => jsonResponse({ accessToken: 'a', idToken: ED25519_TOKEN }));
+  const LISTS_ML_DSA = () => jsonResponse({ status: 'ok', portalTokenAlgs: ['EdDSA', 'ML-DSA-65'] });
+  /** The code exchange with `health` answering the memory server's /api/health. */
+  const signIn = async ({ local = memoryStorage(), now = () => 1_000, memoryUrl = MEMORY, health = LISTS_ML_DSA } = {}) => {
+    const fetchFn = vi.fn(async (url, init) => (String(url).endsWith('/api/health')
+      ? health(url, init)
+      : jsonResponse({ accessToken: 'a', idToken: ED25519_TOKEN })));
     await finishSignIn({ win: fakeWindow('?code=c&state=s'), storage: pkce(), local, fetchFn, now, memoryUrl });
-    return JSON.parse(fetchFn.mock.calls[0][1].body);
+    const exchange = fetchFn.mock.calls.find(([url]) => url === '/api/oauth/token');
+    return { body: JSON.parse(exchange[1].body), fetchFn };
   };
+  const exchangeBody = async (opts) => (await signIn(opts)).body;
 
   it('reads the algorithm from a token header, and nothing from anything else', () => {
     expect(tokenAlg(ML_DSA_TOKEN)).toBe('ML-DSA-65');
@@ -345,14 +352,58 @@ describe('post-quantum tokens (Companion Hub ADR 004, decision 6)', () => {
     expect(tokenAlg('e30.e30.sig')).toBeNull();
   });
 
-  it('names the memory server on the code exchange, so the Worker can read its health', async () => {
-    const body = await exchangeBody({ local: memoryStorage(), now: () => 1_000 });
-    expect(body.memoryUrl).toBe(MEMORY);
+  it('asks for ML-DSA-65 when the memory server lists it, reading its health from the page', async () => {
+    const { body, fetchFn } = await signIn({ memoryUrl: `${MEMORY}/` });
+    expect(body.tokenAlg).toBe('ML-DSA-65');
+    expect(body).not.toHaveProperty('memoryUrl');
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe(`${MEMORY}/api/health`);
+    expect(init.credentials).toBe('omit');
+    expect(init.redirect).toBe('error');
+    expect(init.headers.Authorization).toBeUndefined();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('names no server when none is chosen', async () => {
-    const body = await exchangeBody({ local: memoryStorage(), now: () => 1_000, memoryUrl: '' });
-    expect(body).not.toHaveProperty('memoryUrl');
+  it('reads no health and asks for nothing when no server is chosen', async () => {
+    const { body, fetchFn } = await signIn({ memoryUrl: '' });
+    expect(body).not.toHaveProperty('tokenAlg');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [name, health] of [
+    ['the field is missing (an older Memory)', () => jsonResponse({ status: 'ok' })],
+    ['the field lists only EdDSA', () => jsonResponse({ portalTokenAlgs: ['EdDSA'] })],
+    ['the field is not an array', () => jsonResponse({ portalTokenAlgs: 'ML-DSA-65' })],
+    ['the health read fails', () => jsonResponse({ portalTokenAlgs: ['ML-DSA-65'] }, 503)],
+    ['the answer is not JSON', () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('bad'); } })],
+    // A Memory without the CORS header on /api/health: the browser fails the read like this.
+    ['the cross-origin read is blocked', () => { throw new TypeError('Failed to fetch'); }],
+  ]) {
+    it(`asks for nothing, and still signs in, when ${name}`, async () => {
+      const body = await exchangeBody({ health });
+      expect(body).not.toHaveProperty('tokenAlg');
+    });
+  }
+
+  it('gives up on a slow server after three seconds and asks for nothing', async () => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(5));
+    try {
+      const body = await exchangeBody({
+        health: (_url, init) => new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(init.signal.reason));
+        }),
+      });
+      expect(body).not.toHaveProperty('tokenAlg');
+      expect(timeout).toHaveBeenCalledWith(3_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('memoryAcceptsMlDsa never throws', async () => {
+    await expect(memoryAcceptsMlDsa(MEMORY, { fetchFn: async () => null })).resolves.toBe(false);
+    await expect(memoryAcceptsMlDsa(MEMORY, { fetchFn: async () => { throw new Error('x'); } })).resolves.toBe(false);
   });
 
   it('on a 401 to an ML-DSA-65 token: remembers the server, ends the session, asks for a sign-in', async () => {
@@ -379,10 +430,10 @@ describe('post-quantum tokens (Companion Hub ADR 004, decision 6)', () => {
     });
 
     const soon = await exchangeBody({ local, now: () => 1_000 + 60_000 });
-    expect(soon).not.toHaveProperty('memoryUrl');
+    expect(soon).not.toHaveProperty('tokenAlg');
 
     const later = await exchangeBody({ local, now: () => 1_000 + DAY + 1 });
-    expect(later.memoryUrl).toBe(MEMORY);
+    expect(later.tokenAlg).toBe('ML-DSA-65');
   });
 
   it('on a 401 to an Ed25519 token: only reports it, so the fallback never repeats', async () => {

@@ -153,7 +153,6 @@ describe('POST /api/oauth/token', () => {
 });
 
 describe('POST /api/oauth/token — which algorithm to ask for (ADR 004, decision 6)', () => {
-  const MEMORY = 'https://memory.example.com';
   const TOKEN = [`${PORTAL}/api/auth/oauth2/token`, () => json({ access_token: 'a', id_token: 'i' })];
   const exchange = (extra = {}) => post('/api/oauth/token', {
     code: 'c', codeVerifier: VERIFIER, redirectUri: `${SITE}/`, ...extra,
@@ -161,68 +160,37 @@ describe('POST /api/oauth/token — which algorithm to ask for (ADR 004, decisio
   const sentForm = () => new URLSearchParams(
     fetchMock.mock.calls.find(([url]) => String(url) === `${PORTAL}/api/auth/oauth2/token`)[1].body,
   );
-  const withHealth = (handler) => {
-    fetchMock = portalRouter([[`${MEMORY}/api/health`, handler], TOKEN]);
+  beforeEach(() => {
+    fetchMock = portalRouter([TOKEN]);
     vi.stubGlobal('fetch', fetchMock);
-  };
+  });
 
-  it('asks for ML-DSA-65 when the memory server lists it, reading its health with no credentials', async () => {
-    withHealth(() => json({ status: 'ok', portalTokenAlgs: ['EdDSA', 'ML-DSA-65'] }));
-    const res = await exchange({ memoryUrl: `${MEMORY}/` });
+  it('passes ML-DSA-65 on to the Portal, and calls nothing but the Portal', async () => {
+    const res = await exchange({ tokenAlg: 'ML-DSA-65' });
     expect(res.status).toBe(200);
     expect(sentForm().get('ci_token_alg')).toBe('ML-DSA-65');
-    const health = fetchMock.mock.calls.find(([url]) => String(url) === `${MEMORY}/api/health`);
-    expect(health[1].headers.Authorization).toBeUndefined();
-    expect(health[1].redirect).toBe('error');
-    expect(health[1].signal).toBeInstanceOf(AbortSignal);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([`${PORTAL}/api/auth/oauth2/token`]);
   });
 
-  it('asks for nothing when no memory server is named, and contacts none', async () => {
-    fetchMock = portalRouter([TOKEN]);
-    vi.stubGlobal('fetch', fetchMock);
-    await exchange();
+  it('asks for nothing when no algorithm is given', async () => {
+    expect((await exchange()).status).toBe(200);
     expect(sentForm().has('ci_token_alg')).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks for nothing, and contacts nothing, for an insecure memory address', async () => {
-    fetchMock = portalRouter([TOKEN]);
-    vi.stubGlobal('fetch', fetchMock);
-    await exchange({ memoryUrl: 'http://memory.example.com' });
+    expect((await exchange({ tokenAlg: null })).status).toBe(200);
     expect(sentForm().has('ci_token_alg')).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  for (const [name, handler] of [
-    ['the field is missing (an older Memory)', () => json({ status: 'ok' })],
-    ['the field lists only EdDSA', () => json({ portalTokenAlgs: ['EdDSA'] })],
-    ['the field is not an array', () => json({ portalTokenAlgs: 'ML-DSA-65' })],
-    ['the health read fails', () => json({ portalTokenAlgs: ['ML-DSA-65'] }, 503)],
-    ['the server cannot be reached', () => { throw new TypeError('Failed to fetch'); }],
-    ['the answer is not JSON', () => new Response('<html>', { status: 200 })],
-  ]) {
-    it(`asks for nothing and still signs in when ${name}`, async () => {
-      withHealth(handler);
-      const res = await exchange({ memoryUrl: MEMORY });
-      expect(res.status).toBe(200);
-      expect(sentForm().has('ci_token_alg')).toBe(false);
+  for (const bad of ['EdDSA', 'ml-dsa-65', 'ML-DSA-87', '', true, ['ML-DSA-65']]) {
+    it(`refuses tokenAlg ${JSON.stringify(bad)} before the code is spent`, async () => {
+      const res = await exchange({ tokenAlg: bad });
+      expect(res.status).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   }
 
-  it('gives up on a slow server after a few seconds, and signs in with Ed25519', async () => {
-    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(5));
-    try {
-      withHealth((_url, init) => new Promise((_resolve, reject) => {
-        init.signal.addEventListener('abort', () => reject(init.signal.reason));
-      }));
-      const res = await exchange({ memoryUrl: MEMORY });
-      expect(res.status).toBe(200);
-      expect(sentForm().has('ci_token_alg')).toBe(false);
-      expect(timeout).toHaveBeenCalledWith(3_000);
-    } finally {
-      timeout.mockRestore();
-    }
+  it('fetches no address the browser names', async () => {
+    await exchange({ tokenAlg: 'ML-DSA-65', memoryUrl: 'https://memory.example.com' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('memory.example.com'))).toBe(false);
   });
 });
 

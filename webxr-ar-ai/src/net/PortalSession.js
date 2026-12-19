@@ -10,10 +10,11 @@
  * Tokens are kept per browser in localStorage, with their expiry. Refresh tokens
  * never reach the browser; a session simply ends when its access token does.
  *
- * Post-quantum tokens (Companion Hub ADR 004, decision 6): a sign-in names the memory
- * server the app uses, and the Worker asks the Portal for ML-DSA-65 tokens when that
- * server says it checks them. If the server then refuses an ML-DSA-65 id token with 401
- * (an older Hub in front of it can do that), the app remembers the server as Ed25519-only
+ * Post-quantum tokens (Companion Hub ADR 004, decision 6): before the code exchange the
+ * page reads the chosen memory server's /api/health, and asks the Worker for ML-DSA-65
+ * tokens when that server says it checks them. If the server then refuses an ML-DSA-65
+ * id token with 401 (an older Hub in front of it can do that), the app remembers the
+ * server as Ed25519-only
  * for a day and ends the session, so the next sign-in gets an Ed25519 token. There is no
  * refresh token to swap the token without a sign-in.
  */
@@ -32,6 +33,8 @@ const LS_ED25519_ONLY = 'companionScan.ed25519OnlyMemory';
 /** How long a refusal holds before the app asks for ML-DSA-65 again. */
 export const ED25519_ONLY_MS = 24 * 60 * 60 * 1000;
 const ML_DSA_65 = 'ML-DSA-65';
+/** How long sign-in waits for the memory server's health before choosing Ed25519. */
+const HEALTH_TIMEOUT_MS = 3_000;
 
 /**
  * The Portal and client this app signs in with, as the Worker is configured
@@ -115,9 +118,9 @@ export async function beginSignIn({
  * Finish sign-in when the Portal has sent the user back with a code. Returns
  * the new session, or null when this load is not a sign-in return.
  *
- * `memoryUrl` is the memory server the app uses, if one is chosen. The Worker reads its
- * health to choose the token's algorithm. A server remembered as Ed25519-only is not named,
- * so its token is Ed25519.
+ * `memoryUrl` is the memory server the app uses, if one is chosen. The page reads its
+ * health and asks for ML-DSA-65 when the server lists it. A server remembered as
+ * Ed25519-only is not read, so its token is Ed25519.
  * @throws {Error} when the return does not match this tab's sign-in, or the
  *   exchange fails. The one-time verifier is removed either way.
  */
@@ -144,7 +147,9 @@ export async function finishSignIn({
   }
 
   const exchange = { code, codeVerifier: saved.verifier, redirectUri: saved.redirectUri };
-  if (memoryUrl && !isEd25519Only(memoryUrl, { local, now })) exchange.memoryUrl = memoryUrl;
+  if (memoryUrl && !isEd25519Only(memoryUrl, { local, now }) && await memoryAcceptsMlDsa(memoryUrl, { fetchFn })) {
+    exchange.tokenAlg = ML_DSA_65;
+  }
   const res = await fetchFn(`${api}/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -295,6 +300,29 @@ export function tokenAlg(jwt) {
     return typeof alg === 'string' ? alg : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether a memory server says it checks ML-DSA-65 Portal tokens: its `GET /api/health`,
+ * read from this page with no credentials, no redirects and a three-second timeout, lists
+ * ML-DSA-65 in `portalTokenAlgs`. False for any failure, including a Memory too old to
+ * allow the cross-origin read, so that server stays on Ed25519. Never throws.
+ * @returns {Promise<boolean>}
+ */
+export async function memoryAcceptsMlDsa(memoryUrl, { fetchFn = globalThis.fetch } = {}) {
+  try {
+    const res = await fetchFn(`${memoryKey(memoryUrl)}/api/health`, {
+      headers: { Accept: 'application/json' },
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
+    if (!res?.ok) return false;
+    const algs = (await res.json())?.portalTokenAlgs;
+    return Array.isArray(algs) && algs.includes(ML_DSA_65);
+  } catch {
+    return false;
   }
 }
 
