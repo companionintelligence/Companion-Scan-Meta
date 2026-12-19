@@ -8,21 +8,30 @@
  * is a public PKCE client: there is no client secret anywhere.
  *
  *   GET  /api/health        → { ok, portalUrl, clientId }
- *   POST /api/oauth/token   { code, codeVerifier, redirectUri } → { accessToken, idToken, expiresIn, scope }
+ *   POST /api/oauth/token   { code, codeVerifier, redirectUri, tokenAlg? } → { accessToken, idToken, expiresIn, scope }
  *   GET  /api/session       Bearer <idToken> → { sub, email, name }
  *   POST /api/discover      { accessToken, idToken } → memory servers and their language models
  *   GET  /.well-known/assetlinks.json → the Quest app's Digital Asset Links, from the
  *                           Worker's QUEST_APP_* settings (404 until a fingerprint is set)
  *
- * Refresh tokens never leave the Worker. Discovery only ever calls the memory
- * servers the Portal itself lists for the signed-in user, over https (or loopback
- * for local development), with a short timeout.
+ * Refresh tokens never leave the Worker, and nothing here refreshes: a session ends with
+ * its access token. The Worker checks no token's signature itself. The Portal checks the
+ * access token, and the memory server checks the id token.
+ *
+ * Post-quantum tokens (Companion Hub ADR 004, decision 6): the browser reads its memory
+ * server's /api/health itself and, when that server lists ML-DSA-65, sends
+ * `tokenAlg: 'ML-DSA-65'` with the code. The Worker passes exactly that value on to the
+ * Portal as `ci_token_alg` and refuses any other value before the code is spent. Without
+ * it the token is Ed25519, as before.
+ *
+ * Discovery only ever calls the memory servers the Portal itself lists for the signed-in
+ * user, over https (or loopback for local development), with a short timeout.
  *
  * The rules this file applies live in ./rules.js. Only the default export is a
  * named entry here: the Workers runtime rejects any other export from this module.
  */
 
-import { assetLinks, isAllowedRedirect, memoryBase, settings } from './rules.js';
+import { ML_DSA_65, assetLinks, isAllowedRedirect, memoryBase, settings } from './rules.js';
 
 const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
 
@@ -32,7 +41,8 @@ const MEMORY_APP_SLUG = 'ci-memory';
 const PROBE_TIMEOUT_MS = 5_000;
 const MAX_MEMORY_SERVERS = 3;
 const MAX_MODELS = 50;
-const MAX_BODY_BYTES = 8 * 1024;
+// An ML-DSA-65 token is about 5 KB, and /api/memory/models carries two of them.
+const MAX_BODY_BYTES = 32 * 1024;
 
 export default {
   /** @param {Request} request @param {{ ASSETS: { fetch: (r: Request) => Promise<Response> }, CI_PORTAL_URL?: string, CI_OAUTH_CLIENT_ID?: string, QUEST_APP_PACKAGE?: string, QUEST_APP_CERT_SHA256?: string }} env */
@@ -95,7 +105,7 @@ function assetLinksResponse(request, env) {
 
 async function tokenExchange(request, url, cfg) {
   const body = await readJson(request);
-  const { code, codeVerifier, redirectUri } = body ?? {};
+  const { code, codeVerifier, redirectUri, tokenAlg } = body ?? {};
   if (typeof code !== 'string' || !code) return badRequest('The sign-in code is missing.');
   if (typeof codeVerifier !== 'string' || codeVerifier.length < 43 || codeVerifier.length > 128) {
     return badRequest('The sign-in verifier is missing or malformed.');
@@ -103,17 +113,23 @@ async function tokenExchange(request, url, cfg) {
   if (typeof redirectUri !== 'string' || !isAllowedRedirect(redirectUri, url.origin)) {
     return badRequest('The redirect address is not this site.');
   }
+  if (tokenAlg !== undefined && tokenAlg !== null && tokenAlg !== ML_DSA_65) {
+    return badRequest('The token algorithm is not one this app asks for.');
+  }
+
+  const form = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri,
+    client_id: cfg.clientId,
+    code_verifier: codeVerifier,
+  });
+  if (tokenAlg === ML_DSA_65) form.set('ci_token_alg', ML_DSA_65);
 
   const res = await fetch(`${cfg.portalUrl}/api/auth/oauth2/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-      client_id: cfg.clientId,
-      code_verifier: codeVerifier,
-    }),
+    body: form,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || typeof data?.access_token !== 'string') {
