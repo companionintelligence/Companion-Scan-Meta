@@ -10,6 +10,12 @@ export const DEFAULT_PORTAL_URL = 'https://hub.ci.computer';
 /** This app's public client, registered with the Portal (see docs/integration/ci-platform.md). */
 export const DEFAULT_CLIENT_ID = 'ci-meta';
 
+/**
+ * The post-quantum algorithm the Portal signs login tokens with when asked
+ * (`ci_token_alg`, Companion Hub ADR 004, decision 6). Without the parameter it signs Ed25519.
+ */
+export const ML_DSA_65 = 'ML-DSA-65';
+
 /** @returns {{ portalUrl: string, clientId: string }} */
 export function settings(env = {}) {
   return {

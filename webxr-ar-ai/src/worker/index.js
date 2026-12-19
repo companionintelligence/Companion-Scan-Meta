@@ -8,21 +8,31 @@
  * is a public PKCE client: there is no client secret anywhere.
  *
  *   GET  /api/health        → { ok, portalUrl, clientId }
- *   POST /api/oauth/token   { code, codeVerifier, redirectUri } → { accessToken, idToken, expiresIn, scope }
+ *   POST /api/oauth/token   { code, codeVerifier, redirectUri, memoryUrl? } → { accessToken, idToken, expiresIn, scope }
  *   GET  /api/session       Bearer <idToken> → { sub, email, name }
  *   POST /api/discover      { accessToken, idToken } → memory servers and their language models
  *   GET  /.well-known/assetlinks.json → the Quest app's Digital Asset Links, from the
  *                           Worker's QUEST_APP_* settings (404 until a fingerprint is set)
  *
- * Refresh tokens never leave the Worker. Discovery only ever calls the memory
- * servers the Portal itself lists for the signed-in user, over https (or loopback
- * for local development), with a short timeout.
+ * Refresh tokens never leave the Worker, and nothing here refreshes: a session ends with
+ * its access token. The Worker checks no token's signature itself. The Portal checks the
+ * access token, and the memory server checks the id token.
+ *
+ * Post-quantum tokens (Companion Hub ADR 004, decision 6): when the app names the memory
+ * server it uses, the code exchange first reads that server's /api/health, with no
+ * credentials, and asks the Portal for ML-DSA-65 tokens if the server lists ML-DSA-65 in
+ * `portalTokenAlgs`. Any other answer, or none in time, keeps Ed25519, as before.
+ *
+ * That health read is the one call made before the Portal has listed the server, because
+ * no token exists yet. It sends nothing but the request itself. Every other call goes only
+ * to the memory servers the Portal itself lists for the signed-in user, over https (or
+ * loopback for local development), with a short timeout.
  *
  * The rules this file applies live in ./rules.js. Only the default export is a
  * named entry here: the Workers runtime rejects any other export from this module.
  */
 
-import { assetLinks, isAllowedRedirect, memoryBase, settings } from './rules.js';
+import { ML_DSA_65, assetLinks, isAllowedRedirect, memoryBase, settings } from './rules.js';
 
 const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
 
@@ -30,9 +40,12 @@ const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
 const MEMORY_APP_SLUG = 'ci-memory';
 
 const PROBE_TIMEOUT_MS = 5_000;
+/** How long the code exchange waits for a memory server's health before choosing Ed25519. */
+const TOKEN_ALG_TIMEOUT_MS = 3_000;
 const MAX_MEMORY_SERVERS = 3;
 const MAX_MODELS = 50;
-const MAX_BODY_BYTES = 8 * 1024;
+// An ML-DSA-65 token is about 5 KB, and /api/memory/models carries two of them.
+const MAX_BODY_BYTES = 32 * 1024;
 
 export default {
   /** @param {Request} request @param {{ ASSETS: { fetch: (r: Request) => Promise<Response> }, CI_PORTAL_URL?: string, CI_OAUTH_CLIENT_ID?: string, QUEST_APP_PACKAGE?: string, QUEST_APP_CERT_SHA256?: string }} env */
@@ -95,7 +108,7 @@ function assetLinksResponse(request, env) {
 
 async function tokenExchange(request, url, cfg) {
   const body = await readJson(request);
-  const { code, codeVerifier, redirectUri } = body ?? {};
+  const { code, codeVerifier, redirectUri, memoryUrl } = body ?? {};
   if (typeof code !== 'string' || !code) return badRequest('The sign-in code is missing.');
   if (typeof codeVerifier !== 'string' || codeVerifier.length < 43 || codeVerifier.length > 128) {
     return badRequest('The sign-in verifier is missing or malformed.');
@@ -104,16 +117,19 @@ async function tokenExchange(request, url, cfg) {
     return badRequest('The redirect address is not this site.');
   }
 
+  const form = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri,
+    client_id: cfg.clientId,
+    code_verifier: codeVerifier,
+  });
+  if (await acceptsMlDsa(memoryUrl)) form.set('ci_token_alg', ML_DSA_65);
+
   const res = await fetch(`${cfg.portalUrl}/api/auth/oauth2/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-      client_id: cfg.clientId,
-      code_verifier: codeVerifier,
-    }),
+    body: form,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || typeof data?.access_token !== 'string') {
@@ -129,6 +145,21 @@ async function tokenExchange(request, url, cfg) {
     expiresIn: typeof data.expires_in === 'number' ? data.expires_in : null,
     scope: typeof data.scope === 'string' ? data.scope : null,
   });
+}
+
+/**
+ * Whether the memory server the app uses says it checks ML-DSA-65 Portal tokens. Reads its
+ * /api/health with no credentials, no redirects and a short timeout. False for no address,
+ * an address that is not https, a server that does not answer in time, or an answer without
+ * ML-DSA-65 in `portalTokenAlgs`. The answer only chooses the token's algorithm: none of it
+ * is returned, and no token goes to the server here.
+ */
+async function acceptsMlDsa(memoryUrl) {
+  const base = memoryBase(typeof memoryUrl === 'string' ? memoryUrl : '');
+  if (!base) return false;
+  const health = await probe(`${base}/api/health`, {}, { redirect: 'error', timeoutMs: TOKEN_ALG_TIMEOUT_MS });
+  const algs = health.ok ? health.body?.portalTokenAlgs : null;
+  return Array.isArray(algs) && algs.includes(ML_DSA_65);
 }
 
 async function session(request, cfg) {
@@ -269,12 +300,12 @@ async function listModels(url, idToken) {
  * A GET with a timeout that never throws: { ok, status, body }. `redirect: 'error'` stops a
  * server from bouncing the request, and any token with it, to another host.
  */
-async function probe(url, headers = {}, { redirect = 'follow' } = {}) {
+async function probe(url, headers = {}, { redirect = 'follow', timeoutMs = PROBE_TIMEOUT_MS } = {}) {
   try {
     const res = await fetch(url, {
       headers: { Accept: 'application/json', ...headers },
       redirect,
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const body = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, body };

@@ -152,6 +152,80 @@ describe('POST /api/oauth/token', () => {
   });
 });
 
+describe('POST /api/oauth/token — which algorithm to ask for (ADR 004, decision 6)', () => {
+  const MEMORY = 'https://memory.example.com';
+  const TOKEN = [`${PORTAL}/api/auth/oauth2/token`, () => json({ access_token: 'a', id_token: 'i' })];
+  const exchange = (extra = {}) => post('/api/oauth/token', {
+    code: 'c', codeVerifier: VERIFIER, redirectUri: `${SITE}/`, ...extra,
+  });
+  const sentForm = () => new URLSearchParams(
+    fetchMock.mock.calls.find(([url]) => String(url) === `${PORTAL}/api/auth/oauth2/token`)[1].body,
+  );
+  const withHealth = (handler) => {
+    fetchMock = portalRouter([[`${MEMORY}/api/health`, handler], TOKEN]);
+    vi.stubGlobal('fetch', fetchMock);
+  };
+
+  it('asks for ML-DSA-65 when the memory server lists it, reading its health with no credentials', async () => {
+    withHealth(() => json({ status: 'ok', portalTokenAlgs: ['EdDSA', 'ML-DSA-65'] }));
+    const res = await exchange({ memoryUrl: `${MEMORY}/` });
+    expect(res.status).toBe(200);
+    expect(sentForm().get('ci_token_alg')).toBe('ML-DSA-65');
+    const health = fetchMock.mock.calls.find(([url]) => String(url) === `${MEMORY}/api/health`);
+    expect(health[1].headers.Authorization).toBeUndefined();
+    expect(health[1].redirect).toBe('error');
+    expect(health[1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('asks for nothing when no memory server is named, and contacts none', async () => {
+    fetchMock = portalRouter([TOKEN]);
+    vi.stubGlobal('fetch', fetchMock);
+    await exchange();
+    expect(sentForm().has('ci_token_alg')).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for nothing, and contacts nothing, for an insecure memory address', async () => {
+    fetchMock = portalRouter([TOKEN]);
+    vi.stubGlobal('fetch', fetchMock);
+    await exchange({ memoryUrl: 'http://memory.example.com' });
+    expect(sentForm().has('ci_token_alg')).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [name, handler] of [
+    ['the field is missing (an older Memory)', () => json({ status: 'ok' })],
+    ['the field lists only EdDSA', () => json({ portalTokenAlgs: ['EdDSA'] })],
+    ['the field is not an array', () => json({ portalTokenAlgs: 'ML-DSA-65' })],
+    ['the health read fails', () => json({ portalTokenAlgs: ['ML-DSA-65'] }, 503)],
+    ['the server cannot be reached', () => { throw new TypeError('Failed to fetch'); }],
+    ['the answer is not JSON', () => new Response('<html>', { status: 200 })],
+  ]) {
+    it(`asks for nothing and still signs in when ${name}`, async () => {
+      withHealth(handler);
+      const res = await exchange({ memoryUrl: MEMORY });
+      expect(res.status).toBe(200);
+      expect(sentForm().has('ci_token_alg')).toBe(false);
+    });
+  }
+
+  it('gives up on a slow server after a few seconds, and signs in with Ed25519', async () => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(5));
+    try {
+      withHealth((_url, init) => new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => reject(init.signal.reason));
+      }));
+      const res = await exchange({ memoryUrl: MEMORY });
+      expect(res.status).toBe(200);
+      expect(sentForm().has('ci_token_alg')).toBe(false);
+      expect(timeout).toHaveBeenCalledWith(3_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+});
+
 describe('GET /api/session', () => {
   it('requires a bearer token', async () => {
     expect((await call('/api/session')).status).toBe(401);
@@ -299,6 +373,35 @@ describe('POST /api/memory/models — the sign-in token goes to one listed serve
     const models = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/llm/models'));
     expect(models[1].headers.Authorization).toBe('Bearer id-1');
     expect(models[1].redirect).toBe('error');
+  });
+
+  it('passes ML-DSA-65 tokens of full size through unchanged, checking no signature itself', async () => {
+    // About the size of real ML-DSA-65 tokens (ADR 004: ~5.1 KB). The old 8 KB body limit
+    // refused two of them.
+    const header = Buffer.from(JSON.stringify({ alg: 'ML-DSA-65', kid: 'k' })).toString('base64url');
+    const idToken = `${header}.${'p'.repeat(1_500)}.${'s'.repeat(4_413)}`;
+    const accessToken = `${header}.${'q'.repeat(1_500)}.${'t'.repeat(4_413)}`;
+    fetchMock = portalRouter([
+      LISTED,
+      ['https://memory.example.com/api/llm/models', () => json([{ name: 'qwen-vl' }])],
+    ]);
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await post('/api/memory/models', { accessToken, idToken, url: 'https://memory.example.com' });
+    expect(res.status).toBe(200);
+    const models = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/llm/models'));
+    expect(models[1].headers.Authorization).toBe(`Bearer ${idToken}`);
+    const listing = fetchMock.mock.calls.find(([url]) => String(url).startsWith(`${PORTAL}/api/users/me/apps`));
+    expect(listing[1].headers.Authorization).toBe(`Bearer ${accessToken}`);
+  });
+
+  it('reports a server refusing the id token as status 401, for the app to act on', async () => {
+    fetchMock = portalRouter([
+      LISTED,
+      ['https://memory.example.com/api/llm/models', () => json({ error: 'unauthorized' }, 401)],
+    ]);
+    vi.stubGlobal('fetch', fetchMock);
+    const body = await (await post('/api/memory/models', { accessToken: 'a', idToken: 'i', url: 'https://memory.example.com' })).json();
+    expect(body.llm).toEqual({ ok: false, status: 401, models: [] });
   });
 
   it('never sends the id token to an address the account does not list', async () => {

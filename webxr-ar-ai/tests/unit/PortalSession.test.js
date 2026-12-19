@@ -14,10 +14,12 @@ import {
   fetchIdentity,
   finishSignIn,
   getSession,
+  isEd25519Only,
   pkceChallenge,
   portalConfig,
   randomToken,
   siteRedirect,
+  tokenAlg,
 } from '../../src/net/PortalSession.js';
 
 const PORTAL = 'https://hub.ci.computer';
@@ -293,6 +295,16 @@ describe('memory checks and models — the token only where the user chose', () 
     expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toMatchObject({ idToken: 'id-1' });
   });
 
+  it('remembers nothing on a normal answer', async () => {
+    const local = memoryStorage({ 'companionScan.portalSession': JSON.stringify({ accessToken: 'a', expiresAt: 1e15 }) });
+    const fetchFn = vi.fn(async () => reply({ url: 'https://memory.example.com', llm: { ok: true, status: 200, models: [] } }));
+    const out = await listMemoryModels({
+      session, url: 'https://memory.example.com', chosenUrl: 'https://memory.example.com', fetchFn, local,
+    });
+    expect(out.signInAgain).toBeUndefined();
+    expect(local.getItem('companionScan.ed25519OnlyMemory')).toBeNull();
+  });
+
   it('refuses to send the id token to a server the user did not choose, and sends nothing', async () => {
     const fetchFn = vi.fn();
     await expect(listMemoryModels({
@@ -302,5 +314,119 @@ describe('memory checks and models — the token only where the user chose', () 
       fetchFn,
     })).rejects.toThrow(/Only the memory server you chose/);
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('post-quantum tokens (Companion Hub ADR 004, decision 6)', () => {
+  const MEMORY = 'https://memory.example.com';
+  const DAY = 24 * 60 * 60 * 1000;
+  const jwt = (alg) => `${Buffer.from(JSON.stringify({ alg, kid: 'k' })).toString('base64url')}.e30.sig`;
+  const ML_DSA_TOKEN = jwt('ML-DSA-65');
+  const ED25519_TOKEN = jwt('EdDSA');
+  const pkce = () => memoryStorage({
+    'companionScan.portalPkce': JSON.stringify({ verifier: 'v'.repeat(43), state: 's', redirectUri: `${SITE}/` }),
+  });
+  const signedIn = (idToken) => memoryStorage({
+    'companionScan.portalSession': JSON.stringify({ accessToken: 'a', idToken, expiresAt: 1e15 }),
+  });
+  const refused = () => vi.fn(async () => jsonResponse({ url: MEMORY, llm: { ok: false, status: 401, models: [] } }));
+  const exchangeBody = async ({ local, now, memoryUrl = MEMORY }) => {
+    const fetchFn = vi.fn(async () => jsonResponse({ accessToken: 'a', idToken: ED25519_TOKEN }));
+    await finishSignIn({ win: fakeWindow('?code=c&state=s'), storage: pkce(), local, fetchFn, now, memoryUrl });
+    return JSON.parse(fetchFn.mock.calls[0][1].body);
+  };
+
+  it('reads the algorithm from a token header, and nothing from anything else', () => {
+    expect(tokenAlg(ML_DSA_TOKEN)).toBe('ML-DSA-65');
+    expect(tokenAlg(ED25519_TOKEN)).toBe('EdDSA');
+    expect(tokenAlg(null)).toBeNull();
+    expect(tokenAlg('')).toBeNull();
+    expect(tokenAlg('not-a-jwt')).toBeNull();
+    expect(tokenAlg('e30.e30.sig')).toBeNull();
+  });
+
+  it('names the memory server on the code exchange, so the Worker can read its health', async () => {
+    const body = await exchangeBody({ local: memoryStorage(), now: () => 1_000 });
+    expect(body.memoryUrl).toBe(MEMORY);
+  });
+
+  it('names no server when none is chosen', async () => {
+    const body = await exchangeBody({ local: memoryStorage(), now: () => 1_000, memoryUrl: '' });
+    expect(body).not.toHaveProperty('memoryUrl');
+  });
+
+  it('on a 401 to an ML-DSA-65 token: remembers the server, ends the session, asks for a sign-in', async () => {
+    const local = signedIn(ML_DSA_TOKEN);
+    const out = await listMemoryModels({
+      session: { accessToken: 'a', idToken: ML_DSA_TOKEN },
+      url: MEMORY,
+      chosenUrl: MEMORY,
+      fetchFn: refused(),
+      local,
+      now: () => 1_000,
+    });
+    expect(out.signInAgain).toBe(true);
+    expect(getSession({ local })).toBeNull();
+    expect(isEd25519Only(`${MEMORY}/`, { local, now: () => 1_000 + DAY - 1 })).toBe(true);
+    expect(isEd25519Only('https://other.example.com', { local, now: () => 1_000 })).toBe(false);
+  });
+
+  it('the next sign-in asks for Ed25519 for that server, and asks again after 24 hours', async () => {
+    const local = signedIn(ML_DSA_TOKEN);
+    await listMemoryModels({
+      session: { accessToken: 'a', idToken: ML_DSA_TOKEN },
+      url: MEMORY, chosenUrl: MEMORY, fetchFn: refused(), local, now: () => 1_000,
+    });
+
+    const soon = await exchangeBody({ local, now: () => 1_000 + 60_000 });
+    expect(soon).not.toHaveProperty('memoryUrl');
+
+    const later = await exchangeBody({ local, now: () => 1_000 + DAY + 1 });
+    expect(later.memoryUrl).toBe(MEMORY);
+  });
+
+  it('on a 401 to an Ed25519 token: only reports it, so the fallback never repeats', async () => {
+    const local = signedIn(ED25519_TOKEN);
+    const fetchFn = refused();
+    const out = await listMemoryModels({
+      session: { accessToken: 'a', idToken: ED25519_TOKEN },
+      url: MEMORY, chosenUrl: MEMORY, fetchFn, local, now: () => 1_000,
+    });
+    expect(out.signInAgain).toBeUndefined();
+    expect(out.llm.status).toBe(401);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(getSession({ local })).not.toBeNull();
+    expect(local.getItem('companionScan.ed25519OnlyMemory')).toBeNull();
+  });
+
+  it('makes one call per listing even when the ML-DSA-65 token is refused: no retry loop', async () => {
+    const fetchFn = refused();
+    await listMemoryModels({
+      session: { accessToken: 'a', idToken: ML_DSA_TOKEN },
+      url: MEMORY, chosenUrl: MEMORY, fetchFn, local: memoryStorage(), now: () => 1_000,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps other servers remembered and drops expired ones when it remembers a new one', async () => {
+    const local = memoryStorage({
+      'companionScan.ed25519OnlyMemory': JSON.stringify({
+        'https://old.example.com': 500,
+        'https://kept.example.com': 1_000 + DAY,
+      }),
+    });
+    await listMemoryModels({
+      session: { accessToken: 'a', idToken: ML_DSA_TOKEN },
+      url: MEMORY, chosenUrl: MEMORY, fetchFn: refused(), local, now: () => 1_000,
+    });
+    expect(JSON.parse(local.getItem('companionScan.ed25519OnlyMemory'))).toEqual({
+      'https://kept.example.com': 1_000 + DAY,
+      [MEMORY]: 1_000 + DAY,
+    });
+  });
+
+  it('treats an unreadable record as none', () => {
+    const local = memoryStorage({ 'companionScan.ed25519OnlyMemory': '{not json' });
+    expect(isEd25519Only(MEMORY, { local })).toBe(false);
   });
 });

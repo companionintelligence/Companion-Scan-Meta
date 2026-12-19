@@ -73,7 +73,7 @@ const linkSettings = connection.applyUrlParams();
 let signInError = null;
 let signedIn = null;
 try {
-  signedIn = await finishSignIn();
+  signedIn = await finishSignIn({ memoryUrl: connection.getMemoryUrl() });
 } catch (err) {
   signInError = err;
   console.error('[CompanionScan] Sign-in failed:', err);

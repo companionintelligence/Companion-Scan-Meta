@@ -9,6 +9,13 @@
  *
  * Tokens are kept per browser in localStorage, with their expiry. Refresh tokens
  * never reach the browser; a session simply ends when its access token does.
+ *
+ * Post-quantum tokens (Companion Hub ADR 004, decision 6): a sign-in names the memory
+ * server the app uses, and the Worker asks the Portal for ML-DSA-65 tokens when that
+ * server says it checks them. If the server then refuses an ML-DSA-65 id token with 401
+ * (an older Hub in front of it can do that), the app remembers the server as Ed25519-only
+ * for a day and ends the session, so the next sign-in gets an Ed25519 token. There is no
+ * refresh token to swap the token without a sign-in.
  */
 
 /** The scopes this app asks for. Matches the Portal's first-party clients. */
@@ -19,6 +26,12 @@ export const PORTAL_SCOPE = 'openid profile email';
 const LS_SESSION = 'companionScan.portalSession';
 const SS_PKCE = 'companionScan.portalPkce';
 const DEFAULT_LIFETIME_S = 3600;
+
+/** Memory servers that refused an ML-DSA-65 token: { [base URL]: until (ms) }. */
+const LS_ED25519_ONLY = 'companionScan.ed25519OnlyMemory';
+/** How long a refusal holds before the app asks for ML-DSA-65 again. */
+export const ED25519_ONLY_MS = 24 * 60 * 60 * 1000;
+const ML_DSA_65 = 'ML-DSA-65';
 
 /**
  * The Portal and client this app signs in with, as the Worker is configured
@@ -101,6 +114,10 @@ export async function beginSignIn({
 /**
  * Finish sign-in when the Portal has sent the user back with a code. Returns
  * the new session, or null when this load is not a sign-in return.
+ *
+ * `memoryUrl` is the memory server the app uses, if one is chosen. The Worker reads its
+ * health to choose the token's algorithm. A server remembered as Ed25519-only is not named,
+ * so its token is Ed25519.
  * @throws {Error} when the return does not match this tab's sign-in, or the
  *   exchange fails. The one-time verifier is removed either way.
  */
@@ -111,6 +128,7 @@ export async function finishSignIn({
   fetchFn = globalThis.fetch,
   now = Date.now,
   api = '/api',
+  memoryUrl = '',
 } = {}) {
   const params = new URLSearchParams(win.location.search);
   const code = params.get('code');
@@ -125,10 +143,12 @@ export async function finishSignIn({
     throw new Error('That sign-in did not start in this browser. Start it again.');
   }
 
+  const exchange = { code, codeVerifier: saved.verifier, redirectUri: saved.redirectUri };
+  if (memoryUrl && !isEd25519Only(memoryUrl, { local, now })) exchange.memoryUrl = memoryUrl;
   const res = await fetchFn(`${api}/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ code, codeVerifier: saved.verifier, redirectUri: saved.redirectUri }),
+    body: JSON.stringify(exchange),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.accessToken) {
@@ -226,13 +246,20 @@ export async function checkMemoryServer({ session, url, fetchFn = globalThis.fet
 /**
  * The language models of the memory server the user has chosen. The sign-in token goes to
  * that server and to no other host: `url` must be the server the user chose.
- * @returns {Promise<{ url: string, llm: object }>}
+ *
+ * If the server refuses an ML-DSA-65 id token with 401, the server is remembered as
+ * Ed25519-only for a day, the session ends and the answer says `signInAgain`. The next
+ * sign-in then gets an Ed25519 token. An Ed25519 token refused is only reported, so this
+ * cannot repeat.
+ * @returns {Promise<{ url: string, llm: object, signInAgain?: true }>}
  */
 export async function listMemoryModels({
   session,
   url,
   chosenUrl,
   fetchFn = globalThis.fetch,
+  local = globalThis.localStorage,
+  now = Date.now,
   api = '/api',
 }) {
   if (!sameServer(url, chosenUrl)) {
@@ -244,7 +271,56 @@ export async function listMemoryModels({
     body: JSON.stringify({ accessToken: session.accessToken, idToken: session.idToken, url }),
   });
   if (!res.ok) throw new Error(`The language models could not be listed (status ${res.status}).`);
-  return res.json();
+  const answer = await res.json();
+  if (answer?.llm?.status === 401 && tokenAlg(session.idToken) === ML_DSA_65) {
+    rememberEd25519Only(url, { local, now });
+    clearSession(local);
+    return { ...answer, signInAgain: true };
+  }
+  return answer;
+}
+
+/**
+ * The `alg` in a JWT's header, or null when the value is not a readable JWT. The
+ * signature is not checked: the app only needs to know which kind of token it holds.
+ * @param {string|null|undefined} jwt
+ * @returns {string|null}
+ */
+export function tokenAlg(jwt) {
+  const head = typeof jwt === 'string' ? jwt.split('.')[0] : '';
+  if (!head) return null;
+  try {
+    const text = atob(head.replace(/-/g, '+').replace(/_/g, '/'));
+    const alg = JSON.parse(text)?.alg;
+    return typeof alg === 'string' ? alg : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a memory server refused an ML-DSA-65 token within the last day. */
+export function isEd25519Only(memoryUrl, { local = globalThis.localStorage, now = Date.now } = {}) {
+  const until = readJson(local, LS_ED25519_ONLY)?.[memoryKey(memoryUrl)];
+  return typeof until === 'number' && until > now();
+}
+
+function rememberEd25519Only(memoryUrl, { local, now }) {
+  const current = readJson(local, LS_ED25519_ONLY);
+  const kept = {};
+  // Expired entries are dropped, so the record never grows past the servers refused today.
+  for (const [key, until] of Object.entries(current && typeof current === 'object' ? current : {})) {
+    if (typeof until === 'number' && until > now()) kept[key] = until;
+  }
+  kept[memoryKey(memoryUrl)] = now() + ED25519_ONLY_MS;
+  try {
+    local?.setItem(LS_ED25519_ONLY, JSON.stringify(kept));
+  } catch {
+    // Storage full or unavailable: the next sign-in asks again, and is refused again.
+  }
+}
+
+function memoryKey(memoryUrl) {
+  return String(memoryUrl ?? '').trim().replace(/\/+$/, '');
 }
 
 function readJson(storage, key) {
