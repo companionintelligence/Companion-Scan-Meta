@@ -36,7 +36,7 @@ initColorScheme();
 // Pick up `?server=`/`?token=` and finish an OAuth redirect before the
 // server-scans panel makes its first request.
 connection.applyUrlParams();
-finishSignIn().catch(err =>
+finishSignIn({ memoryUrl: connection.getMemoryUrl() }).catch(err =>
   console.error('[Viewer] Sign-in failed:', err));
 
 // 3D colours are canon roles, resolved for the page's current scheme.

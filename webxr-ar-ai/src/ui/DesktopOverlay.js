@@ -595,6 +595,12 @@ export class DesktopOverlay {
         chosenUrl: this.connection?.getMemoryUrl?.() ?? '',
       });
       this._mergeMemory(memory.url, { llm: answer.llm });
+      if (answer.signInAgain) {
+        // The server refused a post-quantum token, so the session has ended and the next
+        // sign-in asks for the kind of token it accepts.
+        this._session = null;
+        appState.setStatus(`Sign in again to use ${memory.name}`, 'warn');
+      }
     } catch {
       this._mergeMemory(memory.url, { llm: { ok: false, status: 0, models: [] } });
     }

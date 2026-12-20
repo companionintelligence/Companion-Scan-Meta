@@ -152,6 +152,48 @@ describe('POST /api/oauth/token', () => {
   });
 });
 
+describe('POST /api/oauth/token — which algorithm to ask for (ADR 004, decision 6)', () => {
+  const TOKEN = [`${PORTAL}/api/auth/oauth2/token`, () => json({ access_token: 'a', id_token: 'i' })];
+  const exchange = (extra = {}) => post('/api/oauth/token', {
+    code: 'c', codeVerifier: VERIFIER, redirectUri: `${SITE}/`, ...extra,
+  });
+  const sentForm = () => new URLSearchParams(
+    fetchMock.mock.calls.find(([url]) => String(url) === `${PORTAL}/api/auth/oauth2/token`)[1].body,
+  );
+  beforeEach(() => {
+    fetchMock = portalRouter([TOKEN]);
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it('passes ML-DSA-65 on to the Portal, and calls nothing but the Portal', async () => {
+    const res = await exchange({ tokenAlg: 'ML-DSA-65' });
+    expect(res.status).toBe(200);
+    expect(sentForm().get('ci_token_alg')).toBe('ML-DSA-65');
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([`${PORTAL}/api/auth/oauth2/token`]);
+  });
+
+  it('asks for nothing when no algorithm is given', async () => {
+    expect((await exchange()).status).toBe(200);
+    expect(sentForm().has('ci_token_alg')).toBe(false);
+    expect((await exchange({ tokenAlg: null })).status).toBe(200);
+    expect(sentForm().has('ci_token_alg')).toBe(false);
+  });
+
+  for (const bad of ['EdDSA', 'ml-dsa-65', 'ML-DSA-87', '', true, ['ML-DSA-65']]) {
+    it(`refuses tokenAlg ${JSON.stringify(bad)} before the code is spent`, async () => {
+      const res = await exchange({ tokenAlg: bad });
+      expect(res.status).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  }
+
+  it('fetches no address the browser names', async () => {
+    await exchange({ tokenAlg: 'ML-DSA-65', memoryUrl: 'https://memory.example.com' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('memory.example.com'))).toBe(false);
+  });
+});
+
 describe('GET /api/session', () => {
   it('requires a bearer token', async () => {
     expect((await call('/api/session')).status).toBe(401);
@@ -299,6 +341,35 @@ describe('POST /api/memory/models — the sign-in token goes to one listed serve
     const models = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/llm/models'));
     expect(models[1].headers.Authorization).toBe('Bearer id-1');
     expect(models[1].redirect).toBe('error');
+  });
+
+  it('passes ML-DSA-65 tokens of full size through unchanged, checking no signature itself', async () => {
+    // About the size of real ML-DSA-65 tokens (ADR 004: ~5.1 KB). The old 8 KB body limit
+    // refused two of them.
+    const header = Buffer.from(JSON.stringify({ alg: 'ML-DSA-65', kid: 'k' })).toString('base64url');
+    const idToken = `${header}.${'p'.repeat(1_500)}.${'s'.repeat(4_413)}`;
+    const accessToken = `${header}.${'q'.repeat(1_500)}.${'t'.repeat(4_413)}`;
+    fetchMock = portalRouter([
+      LISTED,
+      ['https://memory.example.com/api/llm/models', () => json([{ name: 'qwen-vl' }])],
+    ]);
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await post('/api/memory/models', { accessToken, idToken, url: 'https://memory.example.com' });
+    expect(res.status).toBe(200);
+    const models = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/llm/models'));
+    expect(models[1].headers.Authorization).toBe(`Bearer ${idToken}`);
+    const listing = fetchMock.mock.calls.find(([url]) => String(url).startsWith(`${PORTAL}/api/users/me/apps`));
+    expect(listing[1].headers.Authorization).toBe(`Bearer ${accessToken}`);
+  });
+
+  it('reports a server refusing the id token as status 401, for the app to act on', async () => {
+    fetchMock = portalRouter([
+      LISTED,
+      ['https://memory.example.com/api/llm/models', () => json({ error: 'unauthorized' }, 401)],
+    ]);
+    vi.stubGlobal('fetch', fetchMock);
+    const body = await (await post('/api/memory/models', { accessToken: 'a', idToken: 'i', url: 'https://memory.example.com' })).json();
+    expect(body.llm).toEqual({ ok: false, status: 401, models: [] });
   });
 
   it('never sends the id token to an address the account does not list', async () => {

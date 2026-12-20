@@ -90,3 +90,30 @@ app tokens.
 - The Worker calls only `https` memory servers (or loopback `http` in development), with no
   credentials, query or fragment in the address, and at most three per request.
 - `public/_headers` sets a Content Security Policy that limits where scripts and connections can load from.
+
+## Post-quantum tokens
+
+Companion Hub's ADR 004, decision 6, lets a capture client ask the Portal for ML-DSA-65
+(post-quantum) tokens instead of Ed25519. This app does so as follows:
+
+1. On the return from the Portal, before the code exchange, the page itself reads the chosen
+   memory server's `GET /api/health`, with no credentials, no redirects and a three-second
+   timeout. Memory lets any page read that one route (`Access-Control-Allow-Origin: *`). If no
+   server is chosen yet, as on a first sign-in, nothing is read.
+2. If `portalTokenAlgs` lists `ML-DSA-65`, the page sends `tokenAlg: "ML-DSA-65"` to the
+   Worker with the code, and the Worker sends `ci_token_alg=ML-DSA-65` to the Portal. The
+   Worker accepts that exact value or none. It refuses any other value with 400 before the
+   code is spent, and it fetches no address the page names. If the field is missing or odd,
+   or the read fails or times out, the token is Ed25519, as before. An older Memory without
+   the CORS header fails the read, so it stays on Ed25519. A failed read never stops the
+   sign-in.
+3. If the server then refuses the ML-DSA-65 ID token with 401, the browser remembers that
+   server as Ed25519-only for 24 hours and ends the session. The app shows **Sign in again**,
+   and that sign-in gets an Ed25519 token. A refused Ed25519 token is only reported, so this
+   happens at most once a day for each server.
+
+There is no refresh step: the Worker drops the refresh token, so the fallback is the next
+sign-in. The Worker checks no token's signature itself. The Portal checks the access token,
+and the memory server checks the ID token, so nothing in this repository has to verify
+ML-DSA-65. Tests: `tests/unit/worker.test.js` and `tests/unit/PortalSession.test.js`,
+"post-quantum tokens" and "which algorithm to ask for".
