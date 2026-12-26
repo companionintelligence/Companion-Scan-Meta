@@ -25,6 +25,7 @@ function makeWindow(search = '') {
       assign: vi.fn(),
     },
     history: { replaceState: vi.fn() },
+    confirm: vi.fn(() => true),
   };
 }
 
@@ -219,12 +220,12 @@ describe('ServerConnection — currentServerOrigin', () => {
 
 describe('ServerConnection — ?server= and ?token= quick connect', () => {
   it('saves ?server= and ?token= and scrubs them from the URL', () => {
-    win.location.search = '?server=https://my-box.example.com&token=xyz&keep=1';
+    win.location.search = '?server=https://my-box.local&token=xyz&keep=1';
 
     const applied = ServerConnection.applyUrlParams();
 
-    expect(applied).toEqual({ serverSet: 'https://my-box.example.com', tokenSet: true });
-    expect(ServerConnection.getServerUrl()).toBe('https://my-box.example.com');
+    expect(applied).toEqual({ serverSet: 'https://my-box.local', tokenSet: true });
+    expect(ServerConnection.getServerUrl()).toBe('https://my-box.local');
     expect(ServerConnection.getToken()).toBe('xyz');
     expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/?keep=1');
   });
@@ -232,20 +233,20 @@ describe('ServerConnection — ?server= and ?token= quick connect', () => {
   it('drops the token saved for the old server when ?server= points elsewhere', () => {
     ServerConnection.setServerUrl('https://a.example.com');
     ServerConnection.setToken('secret-a');
-    win.location.search = '?server=https://evil.example.com';
+    win.location.search = '?server=https://other.local';
 
     const applied = ServerConnection.applyUrlParams();
 
-    expect(applied).toEqual({ serverSet: 'https://evil.example.com', tokenSet: false });
+    expect(applied).toEqual({ serverSet: 'https://other.local', tokenSet: false });
     expect(ServerConnection.getToken()).toBeNull();
   });
 
   it('applies a token from the same link to the server that link names', () => {
-    win.location.search = '?server=https://ci.example.com&token=link-token';
+    win.location.search = '?server=https://ci.local&token=link-token';
 
     const applied = ServerConnection.applyUrlParams();
 
-    expect(applied).toEqual({ serverSet: 'https://ci.example.com', tokenSet: true });
+    expect(applied).toEqual({ serverSet: 'https://ci.local', tokenSet: true });
     expect(ServerConnection.getAuthHeader()).toEqual({ Authorization: 'Bearer link-token' });
   });
 
@@ -272,4 +273,33 @@ describe('ServerConnection — ?server= and ?token= quick connect', () => {
     win.location.search = '';
     expect(ServerConnection.applyUrlParams()).toEqual({ serverSet: null, tokenSet: false });
   });
+});
+
+it('scrubs declined link settings without changing the chosen server or its credential', () => {
+  ServerConnection.setServerUrl('https://known.local');
+  ServerConnection.setToken('existing');
+  win.location.search = '?server=https://new.local&token=new&keep=1';
+  win.confirm = vi.fn(() => false);
+  expect(ServerConnection.applyUrlParams()).toEqual({ serverSet: null, tokenSet: false });
+  expect(win.confirm).toHaveBeenCalledWith(expect.stringContaining('https://new.local'));
+  expect(win.confirm.mock.calls[0][0]).not.toContain('token=new');
+  expect(ServerConnection.getServerUrl()).toBe('https://known.local');
+  expect(ServerConnection.getToken()).toBe('existing');
+  expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/?keep=1');
+});
+
+it('never stores a credential from an invalid link against the previous server', () => {
+  ServerConnection.setServerUrl('https://known.local');
+  win.location.search = '?server=invalid&token=wrong';
+  win.confirm = vi.fn(() => true);
+  ServerConnection.applyUrlParams();
+  expect(ServerConnection.getToken()).toBeNull();
+  expect(win.confirm).not.toHaveBeenCalled();
+});
+
+it('does not accept a public server through a link', () => {
+  win.location.search = '?server=https://outside.example&token=wrong';
+  expect(ServerConnection.applyUrlParams()).toEqual({ serverSet: null, tokenSet: false });
+  expect(win.confirm).not.toHaveBeenCalled();
+  expect(ServerConnection.getServerUrl()).toBe('');
 });

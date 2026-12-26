@@ -20,7 +20,8 @@ function mockFetch(body, { status = 200, ok = true } = {}) {
 
 // ── Restore fetch after each test ────────────────────────────────────────
 
-afterEach(() => { vi.restoreAllMocks(); });
+beforeEach(() => vi.stubGlobal('location', new URL('http://localhost:4174/')));
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('CvServerClient — constructor defaults', () => {
   it('sets baseUrl to empty string by default', () => {
@@ -117,12 +118,12 @@ describe('CvServerClient — detect()', () => {
     const mockFn = mockFetch(response);
     vi.stubGlobal('fetch', mockFn);
 
-    const c = new CvServerClient({ baseUrl: 'http://s' });
+    const c = new CvServerClient({ baseUrl: 'http://s.local' });
     const result = await c.detect('base64data');
 
     expect(result).toEqual(response);
     const [url, opts] = mockFn.mock.calls[0];
-    expect(url).toBe('http://s/v1/detect');
+    expect(url).toBe('http://s.local/v1/detect');
     expect(opts.method).toBe('POST');
 
     const body = JSON.parse(opts.body);
@@ -157,7 +158,7 @@ describe('CvServerClient — segment()', () => {
     const mockFn = mockFetch(response);
     vi.stubGlobal('fetch', mockFn);
 
-    const c = new CvServerClient({ baseUrl: 'http://s' });
+    const c = new CvServerClient({ baseUrl: 'http://s.local' });
     const boxes = [[0.5, 0.5, 0.2, 0.3]];
     const result = await c.segment('img64', boxes);
 
@@ -173,7 +174,7 @@ describe('CvServerClient — florence()', () => {
     const mockFn = mockFetch({ task: '<MORE_DETAILED_CAPTION>', result: {} });
     vi.stubGlobal('fetch', mockFn);
 
-    const c = new CvServerClient({ baseUrl: 'http://s' });
+    const c = new CvServerClient({ baseUrl: 'http://s.local' });
     await c.florence('img64');
 
     const body = JSON.parse(mockFn.mock.calls[0][1].body);
@@ -197,13 +198,13 @@ describe('CvServerClient — uploadGltf()', () => {
     const mockFn = mockFetch(response);
     vi.stubGlobal('fetch', mockFn);
 
-    const c = new CvServerClient({ baseUrl: 'http://s' });
+    const c = new CvServerClient({ baseUrl: 'http://s.local' });
     const blob = new Blob([new Uint8Array([0x67, 0x6c, 0x54, 0x46])], { type: 'model/gltf-binary' });
     const result = await c.uploadGltf(blob, 'scan.glb');
 
     expect(result).toEqual(response);
     const [url, opts] = mockFn.mock.calls[0];
-    expect(url).toBe('http://s/v1/gltf');
+    expect(url).toBe('http://s.local/v1/gltf');
     expect(opts.method).toBe('POST');
     expect(opts.body).toBeInstanceOf(FormData);
   });
@@ -256,5 +257,23 @@ describe('CvServerClient — URL construction', () => {
     const c = new CvServerClient();
     await c.detect('img');
     expect(mockFn.mock.calls[0][0]).toBe('/v1/detect');
+  });
+});
+
+describe('camera and room uploads stay on this network', () => {
+  it.each(['', 'https://remote.example'])('refuses a public destination (%s) before sending', async (baseUrl) => {
+    const send = mockFetch({});
+    vi.stubGlobal('fetch', send);
+    vi.stubGlobal('location', new URL('https://meta.ci.computer/'));
+    const c = new CvServerClient({ baseUrl });
+    await expect(c.detect('synthetic')).rejects.toThrow(/not on this network/);
+    await expect(c.uploadGltf(new Blob(['synthetic']))).rejects.toThrow(/not on this network/);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('does not follow an upload redirect', async () => {
+    const send = mockFetch({});
+    vi.stubGlobal('fetch', send);
+    await new CvServerClient({baseUrl: 'https://scan.local'}).detect('synthetic');
+    expect(send.mock.calls[0][1].redirect).toBe('error');
   });
 });

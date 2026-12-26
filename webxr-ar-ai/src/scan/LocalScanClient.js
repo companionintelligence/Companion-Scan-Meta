@@ -126,6 +126,7 @@ export class LocalScanClient {
     try {
       const res = await this.fetchImpl(url, {
         method,
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
         body: JSON.stringify(body),
         signal: controller.signal,
