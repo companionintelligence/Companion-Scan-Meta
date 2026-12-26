@@ -153,8 +153,8 @@ export class PipelineB {
   resetScan() {
     this._captureEpoch++;
     this.lastScan = null;
+    // Leave the last saved ID visible on the desktop when returning from AR.
     this.localScan?.reset();
-    appState.setScan(null);
   }
 
   // ── Main capture method ────────────────────────────────────────────────────

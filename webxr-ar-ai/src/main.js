@@ -127,6 +127,7 @@ const scanHooks = { clearGeometry: null, resetScan: null };
 
 function clearScan() {
   scanHooks.resetScan?.();
+  appState.setScan(null);
   pinManager.clearAll();
   scanHooks.clearGeometry?.();
   scanStorage.clear();
