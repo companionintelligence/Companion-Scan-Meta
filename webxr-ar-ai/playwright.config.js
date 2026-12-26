@@ -1,3 +1,4 @@
+import { mockOrigin, mockPort } from './tests/mock-port.js';
 import { defineConfig, devices } from '@playwright/test';
 import { resolve } from 'path';
 
@@ -61,8 +62,8 @@ export default defineConfig({
       stderr: 'pipe',
     },
     {
-      command: 'node tests/mocks/mock-cv-server.mjs 8000',
-      url: 'http://127.0.0.1:8000/v1/health',
+      command: 'node tests/mocks/mock-cv-server.mjs ' + mockPort,
+      url: mockOrigin + '/v1/health',
       reuseExistingServer: !process.env.CI,
       timeout: 15_000,
     },

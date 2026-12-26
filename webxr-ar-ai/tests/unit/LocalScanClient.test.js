@@ -144,6 +144,7 @@ describe('LocalScanClient — create, then append', () => {
       fetchImpl,
     });
     await client.submit({ hierarchy: HIERARCHY, client: CLIENT, consent: CONSENT, planes: [], keyframe: keyframe() });
+    expect(fetchImpl.mock.calls[0][1].redirect).toBe('error');
     expect(calls[0].headers).toMatchObject({ Authorization: 'Bearer test-token', 'Content-Type': 'application/json' });
   });
 });

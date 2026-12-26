@@ -1,3 +1,4 @@
+import { mockOrigin } from '../mock-port.js';
 /**
  * E2E: camera privacy and the local scan, on the real app page with an emulated Quest 3.
  *
@@ -7,14 +8,14 @@
  *     to any other host. The detections come back as placed pins with box sizes.
  *   - With the camera off, a capture sends nothing to the scan API.
  *
- * The scan server is the mock on 127.0.0.1:8000 (see playwright.config.js), reached
+ * The scan server is the mock on mockOrigin (see playwright.config.js), reached
  * through the Vite proxy, so the browser only ever talks to the page's own origin.
  */
 import { test, expect } from '@playwright/test';
 import { installIwer, grantXrSession, connectControllers, pressButton } from './helpers/iwer-setup.js';
 import { installFakeCamera } from './helpers/fakeCamera.js';
 
-const MOCK = 'http://127.0.0.1:8000';
+const MOCK = mockOrigin;
 
 async function resetMock(request) {
   await request.post(`${MOCK}/__mock/reset`);

@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "specs": {
+    "spec/capture/index.md": {
+      "@document": "718db81576d4bb64e618f60fb6b53bbe6305b647c5b438ecfa6dcab0edbb5842",
+      "## Story: The camera is off until someone turns it on": "67de80e4653ff7bed184138564b88f8a2075a9a708d5e35c53e9176f88aab283",
+      "Story: The camera is off until someone turns it on / The camera is off when the app opens": {
+        "prose": "8953fa2c70fbe8a3eacb3885b3f39432a01fee2c1b1cae862c153bfd3fc82a2a",
+        "quint": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12"
+      },
+      "Story: The camera is off until someone turns it on / Leaving AR turns the camera off": {
+        "prose": "6e7874250cd1704ce4d6b4f3d40ebb56944006c6808abe4562b8145f14ce69f1",
+        "quint": "3d85b99c1528619f944349f7c507ca082990375293e358e723f352ec205319e9",
+        "deps": {
+          "CameraTurnedOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CameraTurnedOn (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CaptureState (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "EnteredAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Happened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "initial (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeHeldBack (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeSent (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "LeftAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Opened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedReadFrame (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedStartedRoomSetup (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedWithCameraOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomFound (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomLost (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomSetupFailed (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12"
+        }
+      },
+      "Story: The camera is off until someone turns it on / The consent is dated while the camera is on": {
+        "prose": "a44ed8252627746b99c9ecec172b61ad8b89033a3ff3c7b1e39c409ac57e7529",
+        "quint": "de5e0757137d6b2d1f434ad4be06a174334e281e013b337fd9adb55fee3b9db8",
+        "deps": {
+          "CameraTurnedOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CameraTurnedOn (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CaptureState (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "EnteredAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Happened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "initial (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeHeldBack (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeSent (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "LeftAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Opened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedReadFrame (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedStartedRoomSetup (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedWithCameraOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomFound (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomLost (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomSetupFailed (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12"
+        }
+      },
+      "## Story: A capture press reads a frame only with the camera on": "407b91f177f0b54ec87037da39a7c327248a1854c22d157a7d3c4462e7c3200f",
+      "Story: A capture press reads a frame only with the camera on / A press with the camera off reads no frame": {
+        "prose": "96b6ba25be2be126d2fbe473cda7448335094f86f12dc7fdd97af94faea7dccb",
+        "quint": "8977d7696c5fb44bf2740a06ac782e39c71967e324db2728d3d8ce2a895b0b33",
+        "deps": {
+          "CameraTurnedOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CameraTurnedOn (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CaptureState (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "EnteredAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Happened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "initial (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeHeldBack (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeSent (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "LeftAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Opened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedReadFrame (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedStartedRoomSetup (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedWithCameraOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomFound (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomLost (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomSetupFailed (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12"
+        }
+      },
+      "Story: A capture press reads a frame only with the camera on / A keyframe is sent only if the camera is on after the encode, with the consent": {
+        "prose": "a50b10f9830b4299855e2212ca8a5cd32300170f9f1bc17ba8f2fd6b4ecf68dc",
+        "quint": "92d64ef982b3bc17c08a1ec07e8646c0d8375bcd28275dbeb278ccbcbbf381b3",
+        "deps": {
+          "CameraTurnedOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CameraTurnedOn (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CaptureState (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "EnteredAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Happened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "initial (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeHeldBack (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeSent (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "LeftAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Opened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedReadFrame (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedStartedRoomSetup (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedWithCameraOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomFound (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomLost (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomSetupFailed (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12"
+        }
+      },
+      "## Story: The room scan starts only when asked": "d8b0faa969e759ef557282f91606665689728cbd12d050446b87bc567c3a47d5",
+      "Story: The room scan starts only when asked / Space Setup starts only from a press with the camera on, in a room with no scene data": {
+        "prose": "48760c747f5646a85674c691eadd583d2d0dcad4161c5390c86971a33acc399e",
+        "quint": "67eeaa17b479ea8d35cedc43cf479f6730ea15e7b351d3290391ab597f8fb31d",
+        "deps": {
+          "CameraTurnedOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CameraTurnedOn (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "CaptureState (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "EnteredAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Happened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "initial (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeHeldBack (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "KeyframeSent (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "LeftAr (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "Opened (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedReadFrame (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedStartedRoomSetup (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "PressedWithCameraOff (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomFound (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "RoomLost (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12",
+          "roomSetupAllowed (Story: A capture press reads a frame only with the camera on / A press with the camera off reads no frame)": "8977d7696c5fb44bf2740a06ac782e39c71967e324db2728d3d8ce2a895b0b33",
+          "RoomSetupFailed (Story: The camera is off until someone turns it on / The camera is off when the app opens)": "f8e3af17dfa86a5d458e2de8e1b2b2c07d3c41a26808ded4b52710b0026b9e12"
+        }
+      }
+    },
+    "spec/localscan/index.md": {
+      "@document": "7e93244c306bb1ac2dccdff10688cae726d01f052f26d9c51c10d26ac6a5e934",
+      "## Story: Keyframes stay on this network": "152aec2e5fa5f12c2ebe92ddd113fd3fa214d692d62ed8bf4204689205d4b30d",
+      "Story: Keyframes stay on this network / The client sends keyframes only to a host on this network": {
+        "prose": "d032ea5db62b7ace664c1e041de7a12e833a33166c750c3523023767922fd943",
+        "quint": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941"
+      },
+      "## Story: Keyframes need the camera consent": "74a84f0aafb27b5eb88967e16629cc390a7f743bb3840aa108e8e1cd52590536",
+      "Story: Keyframes need the camera consent / The client sends no keyframe without the camera consent": {
+        "prose": "5a69227cd7cb13678fbdec19354ca7ee8929b8e9fd707c153c2eb8dea0176fcb",
+        "quint": "966a1ad4220fd5faff04119612b4b18ea82647ab0977d1996723f242059c09c2",
+        "deps": {
+          "KeyframeAppended (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "LocalScanState (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "NoRequest (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "Outcome (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "RefusedOffNetwork (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "RefusedWithoutConsent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "requestSent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ScanCreated (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ScanStartedAgain (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ServerRefusedWithoutConsent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941"
+        }
+      },
+      "Story: Keyframes need the camera consent / The server keeps a keyframe only with the camera consent": {
+        "prose": "e17c51f56065f617f3174edb053c03f20e98ae70d77f0dfed0fc497c809ce70e",
+        "quint": "29fba72bcc3c52a53cf8cb4bc0d4692b6ba3c0d67e94e68450131fcc00cdb3be",
+        "deps": {
+          "KeyframeAppended (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "LocalScanState (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "NoRequest (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "Outcome (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "RefusedOffNetwork (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "RefusedWithoutConsent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "requestSent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ScanCreated (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ScanStartedAgain (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ServerRefusedWithoutConsent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941"
+        }
+      },
+      "## Story: Later keyframes go to the same scan": "95930c1bd86436ad50f4015b697ba0fc28312a7bca4a258d31ad5449c12d1c68",
+      "Story: Later keyframes go to the same scan / The first keyframe creates a scan and later ones append to it": {
+        "prose": "1309d9a74ce270a701123eb51f4e036658c7ea4cc0512d689dd579982512c04a",
+        "quint": "7471f0355243d6d5b74965fdb177981b44a446470a54d9ddea4d7f22fd459ccf",
+        "deps": {
+          "KeyframeAppended (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "LocalScanState (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "NoRequest (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "Outcome (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "RefusedOffNetwork (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "RefusedWithoutConsent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "requestSent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ScanCreated (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ScanStartedAgain (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941",
+          "ServerRefusedWithoutConsent (Story: Keyframes stay on this network / The client sends keyframes only to a host on this network)": "91a048cf41b666f3f56eb7b77e0afd0d137c9685155cdba2eacc5f4332b24941"
+        }
+      }
+    }
+  },
+  "contracts": {},
+  "unproved": {}
+}

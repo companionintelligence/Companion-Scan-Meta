@@ -11,6 +11,8 @@
  * All image endpoints accept { image: <base64 JPEG> }.
  * baseUrl defaults to '' (Vite proxy forwards /v1/* to localhost:8000).
  */
+import { assertLocalUrl } from '../net/localOnly.js';
+
 export class CvServerClient {
   /**
    * @param {object}  [opts]
@@ -158,9 +160,12 @@ export class CvServerClient {
   }
 
   _fetchWithTimeout(url, opts = {}) {
+    // Camera frames and room exports must obey the same rule as keyframes.
+    // Use the actual page URL even when the selected server is same-origin.
+    if (opts.method === 'POST') assertLocalUrl(url, globalThis.location?.href);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-    return fetch(url, { ...opts, signal: controller.signal })
+    return fetch(url, { ...opts, redirect: 'error', signal: controller.signal })
       .finally(() => clearTimeout(timer));
   }
 }

@@ -15,6 +15,8 @@
  * the main app and the desktop viewer (same origin).
  */
 
+import { assertLocalUrl } from './localOnly.js';
+
 const LS_SERVER_URL   = 'companionScan.serverUrl';
 const LS_MEMORY_URL   = 'companionScan.memoryUrl';
 const LS_TOKEN        = 'companionScan.serverToken';
@@ -167,42 +169,39 @@ export function disconnect() {
 // ── Quick-connect via URL params ────────────────────────────────────────
 
 /**
- * Opening `https://<app>/?server=https://host&token=xyz` once saves both
- * and scrubs them from the address bar — the point is a headset user never
- * has to type them on the in-headset keyboard.
- *
- * An invalid `?server=` is ignored (and still scrubbed from the address bar).
- *
- * @returns {{ serverSet: string | null, tokenSet: boolean }} what was applied
+ * Scrub a pairing link before asking. Only change settings after the user
+ * approves the displayed destination. Never show the token or apply one
+ * to a saved server when the supplied address is invalid.
  */
 export function applyUrlParams() {
   const applied = { serverSet: null, tokenSet: false };
   if (typeof window === 'undefined') return applied;
   const params = new URLSearchParams(window.location.search);
-  let changed = false;
-
+  if (!params.has('server') && !params.has('token')) return applied;
   const server = params.get('server');
-  if (server) {
-    params.delete('server');
-    changed = true;
-    try {
-      applied.serverSet = setServerUrl(server) || window.location.origin;
-    } catch (err) {
-      console.warn('[ServerConnection] Ignoring ?server=:', err.message);
-    }
-  }
-
   const token = params.get('token');
+  const ambiguous = params.getAll('server').length > 1 || params.getAll('token').length > 1;
+  params.delete('server');
+  params.delete('token');
+  const rest = params.toString();
+  window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + (window.location.hash || ''));
+  if (ambiguous || (server !== null && !server.trim()) || (!server && !token)) return applied;
+
+  let address;
+  try {
+    address = new URL(assertLocalUrl(normaliseServerUrl(server ?? getServerUrl()) || window.location.origin));
+    if (address.username || address.password || address.search || address.hash) return applied;
+  } catch {
+    return applied;
+  }
+  const target = address.href.replace(/\/+$/, '');
+  const message = 'Use ' + target + ' for camera frames and room exports?' +
+    (token ? ' This link also supplies a server key.' : '');
+  if (window.confirm?.(message) !== true) return applied;
+  if (server) applied.serverSet = setServerUrl(target);
   if (token) {
-    params.delete('token');
-    changed = true;
     setToken(token);
     applied.tokenSet = true;
-  }
-
-  if (changed) {
-    const rest = params.toString();
-    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
   }
   return applied;
 }

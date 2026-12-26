@@ -1,3 +1,4 @@
+import { mockOrigin } from './tests/mock-port.js';
 /**
  * Vite config for testing — plain HTTP, no mkcert, port 4174.
  * Used by Playwright E2E tests via: npx vite --config vite.test.config.js
@@ -24,7 +25,7 @@ export default defineConfig({
     // Proxy CV server calls so the app doesn't crash on missing /v1/ endpoints
     proxy: {
       '/v1': {
-        target: 'http://127.0.0.1:8000',
+        target: mockOrigin,
         changeOrigin: true,
       },
     },
