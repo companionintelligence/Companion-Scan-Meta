@@ -14,10 +14,12 @@ export const CLIENT_DEVICE = 'meta-quest-3';
 /** The server's per-request limits. Keep in step with cv-server/localscan/contract.py. */
 export const CAPTURE_LIMITS = Object.freeze({ maxKeyframesPerRequest: 8, maxPlanes: 256 });
 
-const finiteOr = (value, fallback = 0) => (Number.isFinite(value) ? value : fallback);
 const round = (value, digits = 4) => {
   const scale = 10 ** digits;
-  return Math.round(finiteOr(value) * scale) / scale;
+  if (!Number.isFinite(value) || !Number.isFinite(value * scale)) {
+    throw new Error('Waiting for a valid tracking pose.');
+  }
+  return Math.round(value * scale) / scale;
 };
 
 /** @param {{x:number,y:number,z:number}} v */
@@ -30,11 +32,17 @@ export function quatRecord(q) {
   return { x: round(q?.x), y: round(q?.y), z: round(q?.z), w: round(q?.w) };
 }
 
+export function validPose(p, q) {
+  return [p?.x, p?.y, p?.z, q?.x, q?.y, q?.z, q?.w].every(Number.isFinite)
+    && Math.abs(Math.hypot(q.x, q.y, q.z, q.w) - 1) <= 0.001;
+}
+
 /**
  * A pose in the local-floor frame.
  * @returns {{frame: 'local-floor', position: object, quaternion: object}}
  */
 export function poseRecord(position, quaternion) {
+  if (!validPose(position, quaternion)) throw new Error('Waiting for a valid tracking pose.');
   return { frame: 'local-floor', position: vec3Record(position), quaternion: quatRecord(quaternion) };
 }
 
@@ -44,9 +52,15 @@ export function poseRecord(position, quaternion) {
  * @returns {{fx: number, fy: number, cx: number, cy: number}}
  */
 export function intrinsicsFor({ width, height, hfovRad }) {
+  if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 8192)) {
+    throw new Error('Invalid camera image dimensions.');
+  }
+  if (!Number.isFinite(hfovRad) || hfovRad <= 0 || hfovRad >= Math.PI) {
+    throw new Error('The camera horizontal FOV must be positive and below 180 degrees.');
+  }
   const tan = Math.tan(hfovRad / 2);
-  if (!(tan > 0)) throw new Error('The camera horizontal FOV must be positive.');
   const fx = round((width / 2) / tan, 2);
+  if (!(fx > 0)) throw new Error('Invalid camera focal length.');
   return { fx, fy: fx, cx: round(width / 2, 2), cy: round(height / 2, 2) };
 }
 

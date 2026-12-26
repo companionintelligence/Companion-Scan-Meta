@@ -65,7 +65,8 @@ export class LocalScanClient {
     this.timeoutMs = timeoutMs;
     this.fetchImpl = fetchImpl;
     this.getPageHref = getPageHref;
-    this._scanId = null;
+    this._pending = 0;
+    this.reset();
   }
 
   /** The scan this headset session is filing into, or null before the first capture. */
@@ -75,7 +76,22 @@ export class LocalScanClient {
 
   /** Forget the scan, so the next capture starts a new one. */
   reset() {
+    this.cancelPending();
     this._scanId = null;
+    this._scope = null;
+  }
+
+  cancelPending() {
+    this._pending++;
+  }
+
+  /** Check again after each await, including a missing-scan retry. */
+  captureGuard() {
+    const pending = this._pending;
+    const url = this.getBaseUrl();
+    const auth = this.getAuthHeader().Authorization;
+    return () => this._pending === pending && this.getBaseUrl() === url
+      && this.getAuthHeader().Authorization === auth;
   }
 
   /**
@@ -95,18 +111,41 @@ export class LocalScanClient {
       // Checked here as well as on the server: nothing is sent without the user's opt-in.
       throw new LocalScanError('Camera consent is required to send a keyframe.', { status: 403 });
     }
+    const scope = JSON.stringify([this.getBaseUrl(), client?.session_id, hierarchy]);
+    if (this._scope !== scope) {
+      this.reset();
+      this._scope = scope;
+    }
+    const current = this.captureGuard();
+    const check = () => {
+      if (!current()) throw new LocalScanError('The capture session changed.');
+    };
     if (this._scanId) {
       const appended = await this._send('POST', `/v1/scans/${this._scanId}/keyframes`,
         buildAppendPayload({ keyframes: [keyframe], planes, consent }));
-      if (appended.status !== 404) return this._take(appended.json);
+      check();
+      if (appended.status !== 404) return this._take(appended.json, keyframe);
       this._scanId = null;   // the server does not have this scan any more
     }
     const created = await this._send('POST', '/v1/scans',
       buildCapturePayload({ hierarchy, client, consent, planes, keyframes: [keyframe] }));
-    return this._take(created.json);
+    check();
+    return this._take(created.json, keyframe);
   }
 
-  _take(body) {
+  _take(body, sent) {
+    const frame = body?.keyframes?.[0];
+    if (typeof body?.scan_id !== 'string' || !/^scan_[0-9a-f]{32}$/.test(body.scan_id)
+        || (this._scanId && body.scan_id !== this._scanId)
+        || !Array.isArray(body.keyframes) || body.keyframes.length !== 1
+        || typeof frame?.keyframe_id !== 'string' || !/^kf-[0-9]{4,}$/.test(frame.keyframe_id)
+        || (frame.client_keyframe_id != null && frame.client_keyframe_id !== sent.client_keyframe_id)
+        || !Array.isArray(body.detections)
+        || body.detections.some(d => d?.keyframe_id !== frame.keyframe_id
+          || !Array.isArray(d.bbox_cxcywh) || d.bbox_cxcywh.length !== 4
+          || ![d.cx, d.cy, d.confidence, ...d.bbox_cxcywh].every(n => Number.isFinite(n) && n >= 0 && n <= 1))) {
+      throw new LocalScanError('Scan server returned inconsistent keyframe data.');
+    }
     this._scanId = body.scan_id;
     return {
       scanId: body.scan_id,

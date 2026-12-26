@@ -194,3 +194,51 @@ describe('camera opt-in', () => {
     expect(result.pins).toHaveLength(0);
   });
 });
+
+describe('keyframe integrity during async capture', () => {
+  it('refuses a non-finite tracking pose before encoding', async () => {
+    const { world } = makeWorld();
+    world.camera.position.x = NaN;
+    const submit = vi.fn();
+    const { pb } = makePipeline({ world, localScan: { submit } });
+    pb.setCameraOn(true);
+    expect((await pb.capture('cap-bad')).error).toMatch(/tracking/);
+    expect(encodeVideoFrame).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('keeps time and image dimensions from the moment of sampling', async () => {
+    const { world, entity } = makeWorld();
+    const video = { ...VIDEO };
+    entity.getValue.mockReturnValue(video);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100);
+    const submit = vi.fn(async () => ({ scanId: 'scan_x', keyframes: [], detections: [] }));
+    const { pb } = makePipeline({ world, localScan: { submit } });
+    pb.setCameraOn(true);
+    encodeVideoFrame.mockImplementationOnce(async () => {
+      now.mockReturnValue(200);
+      video.videoWidth = 640;
+      return 'QkFTRTY0';
+    });
+    try {
+      await pb.capture('cap-a');
+      expect(submit.mock.calls[0][0].keyframe).toMatchObject({
+        captured_at_ms: 100, image: { width: 1280 }, intrinsics: { cx: 640 },
+      });
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('holds back the old frame if camera consent is withdrawn and renewed during encoding', async () => {
+    const { world } = makeWorld();
+    const submit = vi.fn();
+    const { pb } = makePipeline({ world, localScan: { submit } });
+    pb.setCameraOn(true);
+    const capture = pb.capture('cap-old');
+    pb.setCameraOn(false);
+    pb.setCameraOn(true);
+    expect((await capture).error).toMatch(/changed/);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});

@@ -225,3 +225,41 @@ describe('detectionForPlacement', () => {
     expect(out.bbox_cxcywh).toEqual([0.4, 0.6, 0.14, 0.2]);
   });
 });
+
+describe('capture identity', () => {
+  const args = { hierarchy: HIERARCHY, client: CLIENT, consent: CONSENT, planes: [], keyframe: keyframe() };
+
+  it('does not retry stale bytes after a server change during a 404', async () => {
+    let server = 'http://10.0.0.2:8000';
+    const { fetchImpl, calls } = fakeFetch([jsonResponse(201, createdBody), jsonResponse(404, {})]);
+    const client = new LocalScanClient({ getBaseUrl: () => server, fetchImpl });
+    await client.submit(args);
+    const stale = client.submit(args);
+    server = 'http://10.0.0.3:8000';
+    await expect(stale).rejects.toThrow(/changed/);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('rejects a response that arrives after reset and starts a fresh scan for another room', async () => {
+    const { fetchImpl, calls } = fakeFetch(Array(3).fill(jsonResponse(201, createdBody)));
+    const client = new LocalScanClient({ getBaseUrl: () => 'http://10.0.0.2:8000', fetchImpl });
+    const pending = client.submit(args);
+    client.reset();
+    await expect(pending).rejects.toThrow(/changed/);
+    expect(client.scanId).toBeNull();
+    await client.submit(args);
+    await client.submit({ ...args, hierarchy: defaultHierarchy('Office') });
+    expect(calls.every(c => c.url.endsWith('/v1/scans'))).toBe(true);
+  });
+
+  it('does not accept an acknowledgment for another frame or a mismatched detection', async () => {
+    const { fetchImpl } = fakeFetch([
+      jsonResponse(201, { ...createdBody, keyframes: [{ keyframe_id: 'kf-0001', client_keyframe_id: 'other' }] }),
+      jsonResponse(201, { ...createdBody, keyframes: [{ keyframe_id: 'kf-0002' }] }),
+    ]);
+    const client = new LocalScanClient({ getBaseUrl: () => 'http://10.0.0.2:8000', fetchImpl });
+    await expect(client.submit(args)).rejects.toThrow(/inconsistent/);
+    await expect(client.submit(args)).rejects.toThrow(/inconsistent/);
+    expect(client.scanId).toBeNull();
+  });
+});

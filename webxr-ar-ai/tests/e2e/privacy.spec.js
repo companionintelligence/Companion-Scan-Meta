@@ -121,6 +121,14 @@ test.describe('Camera privacy and the local scan', () => {
     expect(scans).toHaveLength(1);
     expect(scans[0].record.keyframes).toHaveLength(1);
     expect(scans[0].record.detections.length).toBe(pins.length);
+
+    // A new XR origin must start a new server sequence. Keep the receipt for
+    // the completed scan visible when the desktop overlay comes back.
+    await page.evaluate(() => window.__companionScan.exitAr());
+    await expect.poll(() => page.evaluate(() => window.__companionScan.localScan.scanId)).toBeNull();
+    await expect(page.locator('#co-scan')).toContainText(scans[0].record.scan_id);
+    await page.evaluate(() => window.__companionScan.clearScan());
+    await expect(page.locator('#co-scan')).toContainText('No scan yet');
   });
 
   test('with the camera off, a capture sends nothing to the scan API', async ({ page, request }) => {

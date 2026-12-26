@@ -33,6 +33,8 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image
@@ -165,6 +167,15 @@ class FlorenceRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 app = FastAPI(title="Companion Scan CV Server", version="1.0.0")
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    if request.url.path == "/v1/scans" or request.url.path.startswith("/v1/scans/"):
+        # A frame-level validation error can include its entire input, including
+        # the JPEG. Keep request data out of the response and headset logs.
+        return JSONResponse(status_code=422, content={"detail": "Invalid scan data. Check the frame and pose."})
+    return await request_validation_exception_handler(request, exc)
+
 
 # Every /v1 route needs the bearer token (added first, so CORS answers outside it).
 app.add_middleware(RequireBearerToken, token=API_TOKEN)

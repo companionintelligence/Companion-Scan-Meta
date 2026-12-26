@@ -123,9 +123,11 @@ const scanStorage = new ScanStorage();
 const geometryStore = new GeometryStore();
 
 // Filled in by CompanionScanSystem.init (the system owns the snapshot store).
-const scanHooks = { clearGeometry: null };
+const scanHooks = { clearGeometry: null, resetScan: null };
 
 function clearScan() {
+  scanHooks.resetScan?.();
+  appState.setScan(null);
   pinManager.clearAll();
   scanHooks.clearGeometry?.();
   scanStorage.clear();
@@ -186,6 +188,7 @@ class CompanionScanSystem extends createSystem({
 
     // ── Services ─────────────────────────────────────────────────────────
     this._pipelineB     = new PipelineB(this.world, pinManager, cvClient, localScan);
+    scanHooks.resetScan = () => this._pipelineB.resetScan();
     this._cameraEntity  = this._pipelineB.initCameraEntity();   // the camera stays off until opted in
     this._planesSig     = '';
     this._planesAt      = 0;
@@ -238,6 +241,7 @@ class CompanionScanSystem extends createSystem({
       // The camera is opt-in per session: leaving AR turns it off, so it is not
       // restarted when the headset comes back. The viewfinder then drops its binding.
       this.setCamera(false);
+      this._pipelineB.resetScan();
       this._viewfinder.unbind();
       this._hudReady  = false;
       this._menuReady = false;

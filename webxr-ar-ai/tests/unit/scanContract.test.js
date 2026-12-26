@@ -71,9 +71,13 @@ describe('keyframe, pose and intrinsics', () => {
     expect(() => intrinsicsFor({ width: 64, height: 36, hfovRad: 0 })).toThrow(/positive/);
   });
 
-  it('rounds poses to 4 decimal places and drops non-finite numbers to 0', () => {
-    const pose = poseRecord({ x: 1.123456, y: Number.NaN, z: -0.5 }, { x: 0, y: 0, z: 0, w: 1 });
+  it('rounds poses to 4 decimal places and refuses invalid tracking', () => {
+    const pose = poseRecord({ x: 1.123456, y: 0, z: -0.5 }, { x: 0, y: 0, z: 0, w: 1 });
     expect(pose.position).toEqual({ x: 1.1235, y: 0, z: -0.5 });
+    expect(() => poseRecord({ ...pose.position, y: NaN }, pose.quaternion)).toThrow(/tracking/);
+    expect(() => poseRecord(pose.position, { ...pose.quaternion, w: 0 })).toThrow(/tracking/);
+    expect(() => intrinsicsFor({ width: 0, height: 36, hfovRad: 1 })).toThrow(/dimensions/);
+    expect(() => intrinsicsFor({ width: 64, height: 36, hfovRad: Math.PI })).toThrow(/FOV/);
   });
 });
 
