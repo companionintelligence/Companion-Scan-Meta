@@ -132,6 +132,42 @@ by default, calibrated per device). Pixels are square, so `fy` equals `fx`.
 The server returns a keyframe with its `keyframe_id`, its stored `file`
 (`keyframes/kf-NNNN.jpg`, relative to the scan's folder), and `detection_count`.
 
+All numeric geometry must be finite. Use a unit quaternion (length tolerance
+0.001) for the headset and planes. Both focal lengths must be positive and the
+principal point strictly inside the declared image. The server checks these
+relationships in addition to the exported JSON Schema. A validation failure
+leaves earlier frames in place. A failed batch rolls back its new JPEGs.
+
+Mapper samples time, dimensions, pose and field of view before asynchronous
+encoding. A change to camera consent, server or session during encoding
+invalidates that capture. A new server, room, cleared scan or new XR session
+starts a separate scan so different local-floor frames stay separate.
+
+### Offline pair selection
+
+Run `python -m localscan.selection "$SCAN_ID"` from `cv-server` with the
+server's own data directory. The tool requires a camera consent record,
+a session ID and the original JPEGs in server order. It checks file names,
+dimensions and calibration. A missing or invalid image aborts selection.
+The source record and selected files have SHA-256 digests in the result. Check
+those digests again before consuming any references. Keep this output private.
+
+For each distinct image, the selector considers up to eight recent views.
+Missing or non-increasing timestamps, a gap over ten seconds, a lens change,
+a move over 50 cm or a turn over 25 degrees break the sequence. Pairs need at
+least 4 cm of lateral movement relative to both optical axes. A pan alone
+cannot establish depth.
+
+OpenCV ORB runs on grayscale thumbnails up to 800 pixels across. A pair needs
+at least twelve reciprocal matches passing a 0.75 descriptor ratio test,
+spread across at least four of nine cells in each image. Their viewing rays
+must move against the baseline by at least 0.2 degrees and stay within three
+degrees of the expected epipolar plane. The reference with the most surviving
+matches wins, with the newest preferred on a tie. These are starting tolerances
+for manual Quest captures. The output is a candidate list (`measured: false`).
+Headset poses and the approximate passthrough lens do not establish metric
+accuracy. All manual photos and their original poses remain intact.
+
 ### Detection (OBJECT)
 
 A labelled box in one keyframe. The headset places it in the room with a ray from the

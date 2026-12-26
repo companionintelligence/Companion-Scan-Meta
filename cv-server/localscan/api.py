@@ -15,8 +15,9 @@ from __future__ import annotations
 import base64
 import binascii
 import io
+import math
 import uuid
-from typing import Callable
+from typing import Callable, Optional
 
 from fastapi import APIRouter, HTTPException
 from PIL import Image, UnidentifiedImageError
@@ -44,6 +45,8 @@ DetectorProvider = Callable[[], Detector]
 
 
 def _clamp01(value: float) -> float:
+    if not math.isfinite(value):
+        raise HTTPException(status_code=502, detail="invalid detector geometry")
     return min(1.0, max(0.0, float(value)))
 
 
@@ -63,8 +66,7 @@ def _decode_jpeg(image: ImageIn) -> tuple[bytes, Image.Image]:
         raise HTTPException(status_code=422, detail="keyframe image is not a JPEG")
     try:
         decoded = Image.open(io.BytesIO(raw))
-        decoded.load()  # a full decode catches truncated files now, not inside the detector
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise HTTPException(status_code=422, detail="keyframe image cannot be decoded") from exc
     if decoded.format != "JPEG":
         raise HTTPException(status_code=422, detail="keyframe image is not a JPEG")
@@ -76,7 +78,12 @@ def _decode_jpeg(image: ImageIn) -> tuple[bytes, Image.Image]:
                 f"{decoded.width}x{decoded.height}"
             ),
         )
-    return raw, decoded.convert("RGB")
+    try:
+        # Check header dimensions against the bounded request before full decode.
+        decoded.load()
+        return raw, decoded.convert("RGB")
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="keyframe image cannot be decoded") from exc
 
 
 def _require_camera_consent(consent: Optional[Consent]) -> None:
@@ -124,8 +131,7 @@ def _to_detections(kf_id: str, raws: list[RawDetection], info: DetectorInfo) -> 
 
 
 def _ingest(
-    store: ScanStore,
-    scan_id: str,
+    write_frame: Callable[[str, bytes], str],
     record: dict,
     keyframes: list[KeyframeIn],
     provider: DetectorProvider,
@@ -147,7 +153,7 @@ def _ingest(
         except DetectorUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         detections = _to_detections(keyframe_id, found, info)
-        file_name = store.write_keyframe(scan_id, keyframe_id, raw)
+        file_name = write_frame(keyframe_id, raw)
         out = KeyframeOut(
             keyframe_id=keyframe_id,
             client_keyframe_id=keyframe.client_keyframe_id,
@@ -191,15 +197,10 @@ def build_router(store: ScanStore, get_detector: DetectorProvider) -> APIRouter:
             "detections": [],
             "detector": None,
         }
-        store.create(record)
-        try:
-            with store.transaction(scan_id) as stored:
-                added_keyframes, added_detections = _ingest(
-                    store, scan_id, stored, body.keyframes, get_detector,
-                )
-        except Exception:
-            store.discard(scan_id)
-            raise
+        with store.capture(scan_id, new=record) as (stored, write_frame):
+            added_keyframes, added_detections = _ingest(
+                write_frame, stored, body.keyframes, get_detector,
+            )
         return CaptureResult(
             scan_id=scan_id, keyframes=added_keyframes, detections=added_detections,
         )
@@ -208,12 +209,12 @@ def build_router(store: ScanStore, get_detector: DetectorProvider) -> APIRouter:
     def append_keyframes(scan_id: str, body: KeyframesAppend) -> CaptureResult:
         _require_camera_consent(body.consent)   # refused before anything is written
         try:
-            with store.transaction(scan_id) as stored:
+            with store.capture(scan_id) as (stored, write_frame):
                 stored["consent"] = _stored_consent(body.consent)
                 if body.planes is not None:
                     stored["planes"] = [p.model_dump(mode="json") for p in body.planes]
                 added_keyframes, added_detections = _ingest(
-                    store, scan_id, stored, body.keyframes, get_detector,
+                    write_frame, stored, body.keyframes, get_detector,
                 )
         except ScanNotFound as exc:
             raise HTTPException(status_code=404, detail="scan not found") from exc

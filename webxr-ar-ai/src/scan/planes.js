@@ -5,7 +5,7 @@
  * accessors are passed in, so this module does not import IWSDK and can be tested in Node.
  */
 
-import { poseRecord, CAPTURE_LIMITS } from './payload.js';
+import { poseRecord, validPose, CAPTURE_LIMITS } from './payload.js';
 
 const MAX_LABEL = 40;
 
@@ -50,8 +50,9 @@ export function planeRecords(entities, { readPlane, trackIdFor } = {}) {
   for (const entity of entities ?? []) {
     const plane = readPlane?.(entity);
     const object = entity?.object3D;
-    if (!plane || !object) continue;
+    if (!plane || !validPose(object?.position, object?.quaternion)) continue;
     const { center, size } = polygonExtents(plane.polygon);
+    if (![center.x, center.z, size.x, size.z].every(Number.isFinite)) continue;
     records.push({
       id: trackIdFor(plane),
       label: planeLabel(plane),

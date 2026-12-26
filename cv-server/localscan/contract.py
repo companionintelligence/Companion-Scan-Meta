@@ -11,9 +11,10 @@ detection is the OBJECT level.
 
 from __future__ import annotations
 
+import math
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CONTRACT_VERSION = "1.2"
 
@@ -34,7 +35,7 @@ KEYFRAME_ID_PATTERN = r"^kf-[0-9]{4,}$"
 class _Model(BaseModel):
     # Unknown fields are rejected so a typo in a client payload is an error,
     # not a silently dropped value.
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
 
 
 class Vec3(_Model):
@@ -48,6 +49,13 @@ class Quaternion(_Model):
     y: float
     z: float
     w: float
+
+    @model_validator(mode="after")
+    def unit_length(self):
+        # Mapper rounds components to four decimals.
+        if abs(math.hypot(self.x, self.y, self.z, self.w) - 1) > 0.001:
+            raise ValueError("A local-floor pose needs a unit quaternion")
+        return self
 
 
 class Pose(_Model):
@@ -65,6 +73,10 @@ class Intrinsics(_Model):
     fy: float = Field(gt=0)
     cx: float
     cy: float
+
+    def check_image(self, width: int, height: int) -> None:
+        if not (0 < self.cx < width and 0 < self.cy < height):
+            raise ValueError("The principal point must be inside the image")
 
 
 class Named(_Model):
@@ -134,6 +146,11 @@ class KeyframeIn(_Model):
     image: ImageIn
     pose: Pose
     intrinsics: Intrinsics
+
+    @model_validator(mode="after")
+    def check_lens(self):
+        self.intrinsics.check_image(self.image.width, self.image.height)
+        return self
 
 
 class ImageOut(_Model):

@@ -38,7 +38,7 @@ import { describeCvError } from '../cv/CvServerClient.js';
 import { ModelPreset, appState } from '../app/AppState.js';
 import { SceneRaycaster } from './SceneRaycaster.js';
 import { resolveCameraHfov, getLocalStorage } from './cameraCalibration.js';
-import { buildKeyframe, clientRecord, consentRecord } from '../scan/payload.js';
+import { buildKeyframe, clientRecord, consentRecord, validPose } from '../scan/payload.js';
 import { currentHierarchy } from '../scan/hierarchy.js';
 
 /** Pin distance along the ray when no scene geometry is hit (metres). */
@@ -72,6 +72,7 @@ export class PipelineB {
     /** @type {import('@iwsdk/core').Entity|null} Camera entity; CameraSource is added only when the camera is on */
     this._cameraEntity = null;
     this._cameraOn = false;
+    this._captureEpoch = 0;
     /** @type {string|null} when the camera was turned on in this session (ISO 8601) */
     this._grantedAt = null;
 
@@ -142,8 +143,18 @@ export class PipelineB {
       }
       this._grantedAt = null;
     }
+    this._captureEpoch++;
+    if (!want) this.localScan?.cancelPending?.();
     this._cameraOn = want;
     return want;
+  }
+
+  /** A cleared scan or a new local-floor origin must start a separate sequence. */
+  resetScan() {
+    this._captureEpoch++;
+    this.lastScan = null;
+    this.localScan?.reset();
+    appState.setScan(null);
   }
 
   // ── Main capture method ────────────────────────────────────────────────────
@@ -173,18 +184,30 @@ export class PipelineB {
     // Freeze the viewer pose at the same moment the frame is sampled —
     // by the time the CV server responds, the head will have moved.
     this.snapshotPose();
-    this._vfov = this._deriveVfov(
-      (videoEl.videoWidth || 1280) / (videoEl.videoHeight || 720),
-    );
-
-    const base64 = await encodeVideoFrame(videoEl, 0.7);
-
-    let detections = [];
+    if (!validPose(this._capturePos, this._captureQuat)) {
+      return { pins: [], rays: [], error: 'Waiting for a valid tracking pose.' };
+    }
+    const { videoWidth, videoHeight } = videoEl;
+    if (![videoWidth, videoHeight].every(n => Number.isInteger(n) && n > 0 && n <= 8192)) {
+      return { pins: [], rays: [], error: 'Camera not ready' };
+    }
+    this._vfov = this._deriveVfov(videoWidth / videoHeight);
+    const epoch = this._captureEpoch;
+    const preset = appState.modelPreset;
+    const context = {
+      captureId, planes: options.planes ?? [], capturedAtMs: Date.now(),
+      ...this.lastCapturePose, hfovRad: this._hfov, epoch,
+      current: this.localScan?.captureGuard?.(),
+    };
+    let detections;
     try {
-      detections = await this._runModels(base64, videoEl, {
-        captureId,
-        planes: options.planes ?? [],
-      });
+      const base64 = await encodeVideoFrame(videoEl, 0.7);
+      if (epoch !== this._captureEpoch || appState.modelPreset !== preset
+          || (context.current && !context.current())) {
+        return { pins: [], rays: [], error: 'Capture changed. Please try again.' };
+      }
+      detections = await this._runModels(base64, { videoWidth, videoHeight }, context);
+      if (epoch !== this._captureEpoch) return { pins: [], rays: [], error: 'Capture cancelled.' };
     } catch (err) {
       console.warn('[PipelineB] CV server unavailable:', err);
       return { pins: [], rays: [], error: describeCvError(err) };
@@ -326,6 +349,7 @@ export class PipelineB {
       const detectResp = await this.cvClient.detect(base64);
       const dets       = detectResp.detections ?? [];
       if (!dets.length) return [];
+      if (context.epoch !== this._captureEpoch || (context.current && !context.current())) return [];
       const segResp = await this.cvClient.segment(base64, dets.map(d => d.bbox_cxcywh));
       return dets.map((d, i) => ({
         ...d,
@@ -347,19 +371,17 @@ export class PipelineB {
    * legacy ones, so placement is shared.
    * @returns {Promise<Array<object>>}
    */
-  async _runLocalScan(base64, videoEl, { captureId, planes }) {
+  async _runLocalScan(base64, videoEl, { captureId, planes, capturedAtMs, position, quaternion, hfovRad, epoch }) {
     if (!this.localScan) throw new Error('The local scan is not configured.');
     const width  = videoEl.videoWidth  || 1280;
     const height = videoEl.videoHeight || 720;
     const keyframe = buildKeyframe({
       clientKeyframeId: captureId,
-      capturedAtMs: Date.now(),
+      capturedAtMs,
       width,
       height,
       base64,
-      position: this._capturePos,
-      quaternion: this._captureQuat,
-      hfovRad: this._hfov,
+      position, quaternion, hfovRad,
     });
     const result = await this.localScan.submit({
       hierarchy: currentHierarchy(),
@@ -368,6 +390,7 @@ export class PipelineB {
       planes,
       keyframe,
     });
+    if (epoch !== this._captureEpoch) return [];
     this.lastScan = { scanId: result.scanId, keyframes: result.keyframes };
     return result.detections;
   }

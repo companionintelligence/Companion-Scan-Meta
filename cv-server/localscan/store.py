@@ -16,12 +16,12 @@ import os
 import re
 import shutil
 import threading
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator, Mapping, Union
+from typing import Any, Callable, Iterator, Mapping, Union
 
-from .contract import SCAN_ID_PATTERN
+from .contract import KEYFRAME_ID_PATTERN, SCAN_ID_PATTERN
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _SCAN_ID = re.compile(SCAN_ID_PATTERN)
@@ -38,8 +38,11 @@ def utc_now_iso() -> str:
 def _write_json(path: Path, obj: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(json.dumps(obj, indent=2, allow_nan=False), encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class ScanStore:
@@ -58,12 +61,8 @@ class ScanStore:
 
     def create(self, record: dict) -> None:
         """Write a new scan. Creates the folder, so nothing is created until a scan is."""
-        with self._lock:
-            folder = self.scan_dir(record["scan_id"])
-            if folder.exists():
-                raise FileExistsError(folder)
-            (folder / "keyframes").mkdir(parents=True)
-            _write_json(folder / "scan.json", record)
+        with self.capture(record["scan_id"], new=record):
+            pass
 
     def read(self, scan_id: str) -> dict:
         path = self.scan_dir(scan_id) / "scan.json"
@@ -74,18 +73,39 @@ class ScanStore:
     @contextmanager
     def transaction(self, scan_id: str) -> Iterator[dict]:
         """Yield the stored record for editing. Saved only if the block finishes."""
-        with self._lock:
-            record = self.read(scan_id)
+        with self.capture(scan_id) as (record, _):
             yield record
-            record["updated_at"] = utc_now_iso()
-            _write_json(self.scan_dir(scan_id) / "scan.json", record)
 
-    def write_keyframe(self, scan_id: str, keyframe_id: str, data: bytes) -> str:
-        """Store the JPEG bytes. Returns the path relative to the scan folder."""
-        relative = f"keyframes/{keyframe_id}.jpg"
-        with self._lock:
-            (self.scan_dir(scan_id) / relative).write_bytes(data)
-        return relative
+    @contextmanager
+    def capture(
+        self, scan_id: str, *, new: dict | None = None,
+    ) -> Iterator[tuple[dict, Callable[[str, bytes], str]]]:
+        """Publish the manifest last. Roll back only files created by this request."""
+        with self._lock, ExitStack() as undo:
+            folder = self.scan_dir(scan_id)
+            if new is None:
+                record = self.read(scan_id)
+            else:
+                record = new
+                folder.mkdir(parents=True)
+                undo.callback(self.discard, scan_id)
+                (folder / "keyframes").mkdir()
+
+            def write_frame(keyframe_id: str, data: bytes) -> str:
+                if not re.fullmatch(KEYFRAME_ID_PATTERN, keyframe_id):
+                    raise ValueError("Invalid keyframe ID")
+                relative = f"keyframes/{keyframe_id}.jpg"
+                path = folder / relative
+                # Never replace an existing frame, even if the manifest is stale.
+                with path.open("xb") as output:
+                    undo.callback(path.unlink, missing_ok=True)
+                    output.write(data)
+                return relative
+
+            yield record, write_frame
+            record["updated_at"] = utc_now_iso()
+            _write_json(folder / "scan.json", record)
+            undo.pop_all()
 
     def discard(self, scan_id: str) -> None:
         """Remove a scan that was created but never completed."""

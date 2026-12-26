@@ -229,6 +229,20 @@ packages, `POST /v1/scans` answers `503` with the reason, and the headset shows 
 JPEGs), the glTF exports in `cv-server/data/gltf/`, and the token in `cv-server/data/api-token`,
 or `CV_DATA_DIR` if set. The folder is git-ignored, because scans and the token are private.
 
+**Find overlapping views for offline reconstruction.** On the same PC, run
+the following inside the CV server environment. Use the scan ID printed by the
+local server. The command reads just that scan and prints JSON, without making
+a network request or writing a copy of a frame.
+
+```bash
+cd cv-server
+python -m localscan.selection "$SCAN_ID"
+```
+
+The [pair selection rules](docs/data-contract.md#offline-pair-selection) leave
+all manual captures intact. Each candidate names a reference and target by
+their server IDs. An empty list means no usable pair was found.
+
 **Tests** (no headset, no GPU, no torch):
 
 ```bash
