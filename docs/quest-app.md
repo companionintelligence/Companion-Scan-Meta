@@ -84,7 +84,7 @@ The page does this in `src/app/questApp.js` and `src/app/arSession.js`:
 Run **Quest app (APK + AAB)** from the Actions tab, or:
 
 ```bash
-gh workflow run quest-app.yml --repo companionintelligence/CI-Spatial-Web-Meta --ref main -f version_name=1.0.0
+gh workflow run quest-app.yml --repo companionintelligence/Companion-Scan-Meta --ref main -f version_name=1.0.0
 ```
 
 | Input | Meaning |
@@ -101,9 +101,10 @@ first), generates the Android project, and uploads
 unsigned build does not install, and an immersive TWA only starts when it is signed with the
 certificate the site names, so the workflow makes no throwaway-signed copy.
 
-The **sign** job runs only with `sign` ticked, on main. With neither keystore secret in its
-environment it signs nothing and says so; with only one it fails. It uses the `quest-release`
-environment, which needs:
+The **sign** job runs only when requested on main. It fails if either required keystore secret
+is absent. The unsigned build remains available for inspection. The
+[workflow tests](../webxr-ar-ai/tests/unit/questPackage.test.js) exercise the four combinations
+of secret presence using booleans. The `quest-release` environment needs these settings.
 
 | Kind | Name | Value |
 |---|---|---|
@@ -112,8 +113,10 @@ environment, which needs:
 | Secret | `QUEST_KEY_PASSWORD` | The key's password, if it differs (PKCS12 keystores use one password) |
 | Variable | `QUEST_KEY_ALIAS` | The key's alias, if it is not `android` |
 
-Before it signs, the job reads `https://meta.ci.computer/.well-known/assetlinks.json` and refuses a
-keystore whose certificate is not the one named there. It uploads
+Before signing, the job rechecks both downloaded archives and their checksums. It requires
+`https://meta.ci.computer/.well-known/assetlinks.json` to authorize this Android package for
+`delegate_permission/common.handle_all_urls`. The keystore must match the first fingerprint
+in that association. It uploads
 `companion-scan-quest-<version>-<code>` with the signed APK and AAB and the same notices. Nothing
 is published: the workflow builds artifacts only.
 
@@ -158,10 +161,26 @@ patch stops the build if the text it replaces is not where Bubblewrap 1.24.1 put
 requirements. The patched project built on a Mac on 2026-12-04 and passed that check; the app has not
 run on a headset since this change, so work through the checks below.
 
-The APK and the AAB carry Meta's prebuilt native libraries (`libovrplatformloader.so`,
-`libpsdk_jni.so`, `libc++_shared.so`), whose 64-bit load segments are aligned for 4 KB memory pages.
-Google Play asks 16 KB pages of updates from 2027-02-01, so this AAB is not ready for Google Play.
-Meta's release manifest page does not ask for them.
+### Scene permissions and package identity
+
+Mapper uses WebXR with no in-app purchases. The [Meta packaging guide](https://developers.meta.com/horizon/documentation/web/pwa-packaging/)
+calls for a Horizon application ID when using in-app purchases. This shell omits the optional
+Platform SDK metadata, including Bubblewrap’s placeholder ID. It keeps the permanent Android
+package name and the Digital Asset Links check. Verify the separate Dashboard listing before submission.
+
+The pinned generator normally supplies the scene permission handler together with its Platform
+SDK and billing dependencies. [The project patch](../quest/patch-project.mjs) supplies only
+the permission library and handler. The [manifest tests](../quest/store-manifest.test.mjs)
+cover the callback, private permission activity, scene and hand permissions, and rejection of
+other permissions or Platform SDK metadata. Notification delegation stays off. Verify on a
+signed headset that a fresh install can request, deny and later grant spatial data access.
+The generated service follows Bubblewrap’s notification switch, so checking the manifest alone
+cannot confirm that the headset delivers the request.
+
+The old SDK supplied 4 KiB-aligned native libraries. The build now runs
+`node quest/check-apk.mjs app.apk app.aab` and rejects native libraries in either archive.
+If a future feature requires native code, review the [Android 16 KiB checks](https://developer.android.com/guide/practices/page-sizes)
+for both ZIP alignment and ELF segments before changing this guard.
 
 ### What the APK contains, and under which licences
 
@@ -170,12 +189,10 @@ Meta's release manifest page does not ask for them.
   resolves. The build stops on a library whose licence it does not know.
 - The Android project Bubblewrap generates: Google's Trusted Web Activity template (Apache-2.0)
   with Meta's changes.
-- Meta's `androidbrowserhelper` 2.5.0, `horizonpermissions` 1.0.0 and `horizonplatformsdk` 1.1.0,
-  the Horizon Platform SDK 71 and the Horizon billing compatibility library 1.0.0. These are under the
-  [Meta Platform Technologies SDK License Agreement](https://developer.oculus.com/licenses/oculussdk/),
-  not an open-source licence. Distributing the APK is distributing them under Meta's terms.
-- AndroidX, Guava's `listenablefuture`, the Kotlin standard library and JetBrains annotations
-  (Apache-2.0).
+- Meta's `androidbrowserhelper` 2.5.0 and `horizonpermissions` 1.0.0 under the
+  [Meta Platform Technologies SDK License Agreement](https://developer.oculus.com/licenses/oculussdk/).
+  Distributing the APK is distributing these libraries under Meta's terms.
+- AndroidX and Guava's `listenablefuture` (Apache-2.0).
 
 The web app itself is not in the APK. The app opens the site, which serves its own notices at
 `/licenses.txt`.
@@ -207,8 +224,8 @@ The web app itself is not in the APK. The app opens the site, which serves its o
    `THIRD_PARTY.md` and `SHA256SUMS` from the artifact.
 7. **Meta Horizon Store**, when wanted, through the owner's Meta developer account. Before
    submitting:
-   - Create the app on the developer dashboard and put its app ID in `applicationId` in
-     `quest/twa-manifest.json`. Bubblewrap's default is `0`.
+   - Confirm that the Developer Dashboard entry is for `computer.ci.meta.twa` and record
+     the app ID in the release record. Adding billing requires a separate packaging review.
    - Decide the supported headsets. The build declares `quest3|quest3s`
      (`SUPPORTED_DEVICES` in `quest/patch-project.mjs`); add one only after checking the app on it.
    - Upload the signed APK, signed with this same key. The workflow uploads nothing to Meta.
@@ -218,7 +235,7 @@ The web app itself is not in the APK. The app opens the site, which serves its o
 | # | Step | Expect |
 |---|---|---|
 | 1 | Open the app from Unknown Sources | Passthrough AR straight away, with no browser bar. A URL bar, or an app that closes at once, means the Digital Asset Links check failed: `adb logcat \| grep -i "TWA verification"`. |
-| 2 | Allow spatial data when asked | Planes and meshes are found. With no Space Setup, the room-capture flow starts after about 2 s. |
+| 2 | Deny spatial data when asked, reopen the app and grant access | Check that denial does not grant access or hang startup. Verify planes and meshes after granting access. With no Space Setup, exercise the room-capture option. |
 | 3 | Capture (Right A) without a CV server | Scene pins appear; the HUD reports the CV server unreachable. |
 | 4 | Allow the camera, if asked, and capture with a CV server set | The viewfinder shows the camera; detections land on surfaces. Note whether the app asks at all. |
 | 5 | Export (Left Y) | Note where the `.glb` and `.md` go: the Downloads folder, or nowhere. |

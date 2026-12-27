@@ -120,7 +120,7 @@ apk="$project/app/build/outputs/apk/release/app-release-unsigned.apk"
 aab="$project/app/build/outputs/bundle/release/app-release.aab"
 "$ANDROID_HOME/build-tools/$build_tools_version/zipalign" -c -p 4 "$apk" \
   || fail "the APK is not zip-aligned."
-AAPT2="$ANDROID_HOME/build-tools/$build_tools_version/aapt2" node "$quest_dir/check-apk.mjs" "$apk"
+AAPT2="$ANDROID_HOME/build-tools/$build_tools_version/aapt2" node "$quest_dir/check-apk.mjs" "$apk" "$aab"
 
 name=$(node -e '
   const t = require(process.argv[1]);

@@ -1,6 +1,5 @@
 {
   "packageId": "computer.ci.meta.twa",
-  "applicationId": "0",
   "host": "meta.ci.computer",
   "name": "Scan Mapper",
   "launcherName": "Scan Mapper",
@@ -31,7 +30,7 @@
   "fallbackType": "customtabs",
   "features": {
     "horizonPlatformSDK": {
-      "enabled": true
+      "enabled": false
     }
   },
   "alphaDependencies": {

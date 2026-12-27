@@ -5,6 +5,7 @@
 //   node quest/patch-project.mjs <project-dir>
 //
 // - app/build.gradle: compileSdkVersion and targetSdkVersion 34. Bubblewrap's Quest template builds API 32.
+// - Keep the scene permission handler without the optional native Platform SDK and billing libraries.
 // - build.gradle: mavenCentral() for jcenter(), which Meta's page says is gone.
 // - AndroidManifest.xml: android:installLocation="auto", head tracking required (the app is immersive), the launch
 //   activity left out of Recents, and the headsets the app runs on (com.oculus.supportedDevices).
@@ -18,6 +19,8 @@ import { pathToFileURL } from 'node:url';
 // The headsets with the passthrough camera access the scanner captures with (docs/headset-testing.md).
 export const SUPPORTED_DEVICES = 'quest3|quest3s';
 
+const { packageId } = JSON.parse(readFileSync(new URL('./twa-manifest.json', import.meta.url), 'utf8'));
+export const SERVICE = `app/src/main/java/${packageId.replaceAll('.', '/')}/DelegationService.java`;
 const GRADLE = 'app/build.gradle';
 const ROOT_GRADLE = 'build.gradle';
 const MANIFEST = 'app/src/main/AndroidManifest.xml';
@@ -25,6 +28,20 @@ const MANIFEST = 'app/src/main/AndroidManifest.xml';
 export const PATCHES = [
   { file: GRADLE, find: /(\bcompileSdkVersion[ \t]+)32\b/g, count: 1, replace: '$134' },
   { file: GRADLE, find: /(\btargetSdkVersion[ \t]+)32\b/g, count: 1, replace: '$134' },
+  // The Quest template references PermissionRequestActivity for enableXRScene, but normally
+  // adds its library and callback only as part of the much larger HorizonPlatformSDK feature.
+  {
+    file: GRADLE,
+    find: /^dependencies \{$/gm,
+    count: 1,
+    replace: "dependencies {\n    implementation 'com.meta.androidbrowserhelper:horizonpermissions:1.0.0'",
+  },
+  {
+    file: SERVICE,
+    find: /super\.onCreate\(\);/g,
+    count: 1,
+    replace: 'super.onCreate();\n        registerExtraCommandHandler(new com.meta.androidbrowserhelper.horizonpermissions.PermissionRequestExtraCommandHandler());',
+  },
   { file: ROOT_GRADLE, find: /\bjcenter\(\)/g, count: 2, replace: 'mavenCentral()' },
   {
     file: MANIFEST,
@@ -60,6 +77,9 @@ export const PATCHES = [
 export function patchProject(files) {
   if (files[MANIFEST]?.includes('com.oculus.supportedDevices')) {
     throw new Error(`${MANIFEST} already names com.oculus.supportedDevices: drop that patch from quest/patch-project.mjs`);
+  }
+  if (/horizonplatformsdk|horizonbilling|horizonpermissions/i.test(files[GRADLE] + files[SERVICE])) {
+    throw new Error('Unexpected Horizon dependencies in the generated project. Check the SDK and permission handlers.');
   }
   const patched = { ...files };
   for (const { file, find, count, replace } of PATCHES) {

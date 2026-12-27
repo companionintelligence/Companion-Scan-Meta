@@ -6,12 +6,12 @@ name: Quest app (APK + AAB)
 #
 # - build: quest/build.sh generates the Android project from quest/twa-manifest.json,
 #   brings it up to what the Meta Horizon Store asks (quest/patch-project.mjs: API 34
-#   among them), builds the APK and the AAB, unsigned, and checks the APK's manifest.
+#   among them), builds the APK and the AAB, unsigned, and checks the APK manifest and both archives.
 #   This job never sees a signing secret. There is no throwaway-signed copy: an
 #   immersive TWA only starts when signed with the certificate the site names.
 # - sign: only when "sign" is ticked on a run from main. It runs in the quest-release
 #   environment (add required reviewers there) and signs both with the release
-#   keystore (quest/sign.sh). Without the keystore secrets it signs nothing and says so.
+#   keystore (quest/sign.sh). If either keystore secret is missing, signing fails.
 #   It refuses a keystore whose certificate is not the one the site's
 #   /.well-known/assetlinks.json names: Horizon OS would not start that app.
 #
@@ -128,48 +128,40 @@ jobs:
     timeout-minutes: 15
     environment: quest-release
     steps:
-      - name: See whether the release keystore is there
-        id: keystore
+      - name: Require the release keystore
         env:
           HAS_QUEST_KEYSTORE_BASE64: ${{ secrets.QUEST_KEYSTORE_BASE64 != '' }}
           HAS_QUEST_KEYSTORE_PASSWORD: ${{ secrets.QUEST_KEYSTORE_PASSWORD != '' }}
         run: |
-          if [ "$HAS_QUEST_KEYSTORE_BASE64" != true ] && [ "$HAS_QUEST_KEYSTORE_PASSWORD" != true ]; then
-            said="Nothing is signed: the quest-release environment has no release keystore (QUEST_KEYSTORE_BASE64, QUEST_KEYSTORE_PASSWORD; docs/quest-app.md). The unsigned build stands."
-            echo "sign=false" >> "$GITHUB_OUTPUT"
-            echo "$said" >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::$said"
-          elif [ "$HAS_QUEST_KEYSTORE_BASE64" != true ] || [ "$HAS_QUEST_KEYSTORE_PASSWORD" != true ]; then
-            echo "::error::The release keystore is only partly set: set both QUEST_KEYSTORE_BASE64 and QUEST_KEYSTORE_PASSWORD (docs/quest-app.md)."
+          if [ "$HAS_QUEST_KEYSTORE_BASE64" != true ] || [ "$HAS_QUEST_KEYSTORE_PASSWORD" != true ]; then
+            echo "::error::Signing was requested. Set both QUEST_KEYSTORE_BASE64 and QUEST_KEYSTORE_PASSWORD in quest-release (docs/quest-app.md)."
             exit 1
-          else
-            echo "sign=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
-        if: steps.keystore.outputs.sign == 'true'
         with:
           persist-credentials: false
 
       - uses: actions/setup-java@v4
-        if: steps.keystore.outputs.sign == 'true'
         with:
           distribution: temurin
           java-version: '17'
 
       - uses: actions/download-artifact@v4
-        if: steps.keystore.outputs.sign == 'true'
         with:
           name: ${{ needs.build.outputs.name }}-unsigned
           path: ${{ runner.temp }}/unsigned
 
       - name: Install the Android build tools
-        if: steps.keystore.outputs.sign == 'true'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" < /dev/null > /dev/null
 
+      - name: Recheck the unsigned artifacts
+        run: |
+          (cd "$RUNNER_TEMP/unsigned" && sha256sum --check SHA256SUMS)
+          node quest/check-apk.mjs "$RUNNER_TEMP"/unsigned/*-unsigned.apk "$RUNNER_TEMP"/unsigned/*-unsigned.aab
+
       - name: Sign the APK and the AAB
-        if: steps.keystore.outputs.sign == 'true'
         env:
           QUEST_KEYSTORE_BASE64: ${{ secrets.QUEST_KEYSTORE_BASE64 }}
           QUEST_KEYSTORE_PASSWORD: ${{ secrets.QUEST_KEYSTORE_PASSWORD }}
@@ -180,7 +172,9 @@ jobs:
           package=$(jq -r .packageId quest/twa-manifest.json)
           expected=$(curl -sf "$SITE/.well-known/assetlinks.json" \
             | jq -r --arg pkg "$package" \
-              '[.[] | select(.target.package_name == $pkg) | .target.sha256_cert_fingerprints[]] | first // empty' \
+              '[.[] | select(.target.namespace == "android_app" and .target.package_name == $pkg
+                and (.relation | index("delegate_permission/common.handle_all_urls")) != null)
+                | .target.sha256_cert_fingerprints[]] | first // empty' \
             || true)
           if [ -z "$expected" ]; then
             echo "::error::$SITE/.well-known/assetlinks.json names no certificate for $package. Set QUEST_APP_CERT_SHA256 in webxr-ar-ai/wrangler.toml and deploy first (docs/quest-app.md)."
@@ -196,7 +190,6 @@ jobs:
           (cd "$RUNNER_TEMP/signed" && sha256sum -- *.apk *.aab > SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
-        if: steps.keystore.outputs.sign == 'true'
         with:
           name: ${{ needs.build.outputs.name }}
           path: ${{ runner.temp }}/signed/

@@ -2,12 +2,13 @@
 // Checks the built APK against what the Meta Horizon Store asks of a release's manifest and size (Meta's
 // "Application Manifests for Release Builds", VRC.Quest.Packaging.5):
 //
-//   node quest/check-apk.mjs <app.apk>
+//   node quest/check-apk.mjs <app.apk> [app.aab]
 //
 // It reads the APK with aapt2 ($AAPT2, or the newest build-tools of $ANDROID_HOME): the package in
 // quest/twa-manifest.json with a whole versionCode, targetSdkVersion 34, minSdkVersion 29 to 34, not debuggable,
 // android:installLocation="auto", head tracking required, com.oculus.supportedDevices, the launch activity left out
-// of Recents, and under 1 GB. It does not check the signature: quest/sign.sh does.
+// of Recents, and under 1 GB. Mapper needs scene and hand access and no native libraries.
+// With a bundle, check both archives with the JDK's jar tool. quest/sign.sh checks the signature.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -73,6 +74,24 @@ export function apkProblems({ badging, xmltree, size, packageId }) {
   else if (!devices.split('|').every((device) => META_DEVICES.includes(device))) {
     problems.push(`com.oculus.supportedDevices names an unknown device: ${devices}`);
   }
+  if (/^native-code:/m.test(badging)) problems.push('unexpected native code in the web shell');
+  const tree = parseXmltree(xmltree);
+  if (elements(tree, 'meta-data').some(({ attributes }) =>
+    attributes.name === 'com.meta.horizon.platform.ovr.OCULUS_APP_ID')) {
+    problems.push('unexpected Horizon Platform SDK application ID in the non-billing shell');
+  }
+  const expected = new Set(['com.oculus.permission.USE_SCENE', 'com.oculus.permission.HAND_TRACKING']);
+  const permissions = [...elements(tree, 'uses-permission'), ...elements(tree, 'uses-permission-sdk-23'),
+    ...elements(tree, 'uses-permission-sdk-m')];
+  for (const { attributes } of permissions) {
+    if (!expected.delete(attributes.name)) problems.push(`unexpected permission ${attributes.name}`);
+  }
+  for (const missing of expected) problems.push(`missing permission ${missing}`);
+  const requests = elements(tree, 'activity').filter(({ attributes }) =>
+    attributes.name === 'com.meta.androidbrowserhelper.horizonpermissions.PermissionRequestActivity');
+  if (requests.length !== 1 || requests[0].attributes.exported !== 'false') {
+    problems.push('expected one private Horizon permission activity');
+  }
   const launchers = launchActivities(xmltree);
   if (!launchers.length) problems.push('no activity answers android.intent.action.MAIN');
   for (const activity of launchers) {
@@ -82,6 +101,17 @@ export function apkProblems({ badging, xmltree, size, packageId }) {
   }
   if (size >= MAX_APK_BYTES) problems.push(`the APK is ${size} bytes: a Quest APK must be under 1 GB`);
   return problems;
+}
+
+// An aligned ZIP can still carry incompatible ELF segments. Keep this shell free of .so
+// files in both outputs. Revisit the 16 KiB checks if Mapper gains a native feature.
+export function checkArchives(files) {
+  const jar = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'jar') : 'jar';
+  for (const file of files) {
+    const list = spawnSync(jar, ['tf', file], { encoding: 'utf8' });
+    if (list.status !== 0) throw new Error(`cannot inspect ${file}: ${list.error?.message ?? list.stderr}`);
+    if (/\.so\r?$/im.test(list.stdout)) throw new Error(`unexpected native library in ${file}`);
+  }
 }
 
 function findAapt2(env = process.env) {
@@ -102,8 +132,8 @@ function aapt2(tool, args) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const apk = process.argv[2];
-  if (!apk) throw new Error('usage: quest/check-apk.mjs <app.apk>');
+  const [, , apk, aab] = process.argv;
+  if (!apk || process.argv.length > 4) throw new Error('usage: quest/check-apk.mjs <app.apk> [app.aab]');
   const { packageId } = JSON.parse(readFileSync(new URL('./twa-manifest.json', import.meta.url), 'utf8'));
   const tool = findAapt2();
   const badging = aapt2(tool, ['dump', 'badging', '--include-meta-data', apk]);
@@ -113,6 +143,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     for (const problem of problems) console.error(`quest/check-apk.mjs: ${problem}`);
     process.exit(1);
   }
+  if (aab) checkArchives([apk, aab]);
   console.log(`quest/check-apk.mjs: ${badging.split('\n')[0]}`);
   console.log("quest/check-apk.mjs: meets Meta's release manifest requirements checked here");
 }
