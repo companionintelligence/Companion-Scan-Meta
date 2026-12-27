@@ -6,6 +6,14 @@
 import { test, expect } from '@playwright/test';
 import { installIwer, grantXrSession } from './helpers/iwer-setup.js';
 
+// A missing overlay is hidden too. Wait for the class added by the sessionstart handler.
+async function expectPresenting(page, timeout = 15_000) {
+  const overlay = page.locator('#co-overlay');
+  await expect(overlay).toHaveClass(/\bco-hidden\b/, { timeout });
+  await expect(overlay).toBeHidden({ timeout });
+  expect(await page.evaluate(() => Boolean(window.__xrDevice?.activeSession))).toBe(true);
+}
+
 test.describe('Quest app launch', () => {
   test.beforeEach(async ({ page }) => {
     await installIwer(page);
@@ -13,7 +21,7 @@ test.describe('Quest app launch', () => {
 
   test('the Quest app starts the AR session by itself and tidies the address', async ({ page }) => {
     await page.goto('/?source=quest-app');
-    await expect(page.locator('#co-overlay')).toBeHidden({ timeout: 15_000 });
+    await expectPresenting(page);
     expect(new URL(page.url()).search).toBe('');
     expect(await page.evaluate(() => window.__companionScan.questApp)).toBe(true);
     // The app asked for the session itself; nothing was offered to the browser.
@@ -23,7 +31,7 @@ test.describe('Quest app launch', () => {
   test('Enter AR on the panel brings the user back into AR after leaving it', async ({ page }) => {
     await page.goto('/?source=quest-app');
     const overlay = page.locator('#co-overlay');
-    await expect(overlay).toBeHidden({ timeout: 15_000 });
+    await expectPresenting(page);
 
     await page.evaluate(() => window.__companionScan.exitAr());
     await expect(overlay).toBeVisible();
@@ -31,14 +39,14 @@ test.describe('Quest app launch', () => {
     await expect(enter).toBeVisible();
 
     await enter.click();
-    await expect(overlay).toBeHidden({ timeout: 10_000 });
+    await expectPresenting(page, 10_000);
   });
 
   test('a reload inside the app is still the app', async ({ page }) => {
     await page.goto('/?source=quest-app');
-    await expect(page.locator('#co-overlay')).toBeHidden({ timeout: 15_000 });
+    await expectPresenting(page);
     await page.reload();
-    await expect(page.locator('#co-overlay')).toBeHidden({ timeout: 15_000 });
+    await expectPresenting(page);
     expect(await page.evaluate(() => window.__companionScan.questApp)).toBe(true);
   });
 
@@ -50,6 +58,6 @@ test.describe('Quest app launch', () => {
     expect(await page.evaluate(() => window.__companionScan.questApp)).toBe(false);
 
     await grantXrSession(page);
-    await expect(overlay).toBeHidden({ timeout: 10_000 });
+    await expectPresenting(page, 10_000);
   });
 });

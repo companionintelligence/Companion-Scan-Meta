@@ -24,7 +24,7 @@ async function bootApp(page) {
     body: JSON.stringify({ status: 'ok', detections: [], segments: [], result: {}, models: [] }),
   }));
   await page.goto('/');
-  await page.waitForFunction(() => !!window.__companionScan?.geometry, { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__companionScan?.geometry, null, { timeout: 20_000 });
   await grantXrSession(page, 20_000);
   await page.waitForTimeout(800);   // let IWSDK systems spin up
 }
@@ -45,7 +45,7 @@ test('room geometry is restored after a reload and replaced by the next capture'
 
   // Reload: the emulated room is gone, so it can only come back from storage.
   await page.reload();
-  await page.waitForFunction(() => !!window.__companionScan?.geometry, { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__companionScan?.geometry, null, { timeout: 20_000 });
   await expect.poll(
     () => page.evaluate(() => window.__companionScan.geometry.restoredCount),
     { timeout: 10_000 },

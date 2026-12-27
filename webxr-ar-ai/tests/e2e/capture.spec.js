@@ -20,7 +20,7 @@ test('a capture with the CV server unreachable still places scene pins and says 
   await installIwerWithSem(page);
   await page.route('/v1/**', (route) => route.abort());   // CV server unreachable
   await page.goto('/');
-  await page.waitForFunction(() => !!window.__companionScan?.runCapture, { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__companionScan?.runCapture, null, { timeout: 20_000 });
   await grantXrSession(page, 20_000);
   await page.waitForTimeout(800);
 

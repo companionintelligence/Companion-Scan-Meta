@@ -72,12 +72,10 @@ test.describe('WebXR session lifecycle', () => {
     await page.goto('/');
 
     // Wait for the IWSDK World to offer the session
-    const offered = await page.waitForFunction(
+    await page.waitForFunction(
       () => window.__xrDevice?.sessionOffered === true,
-      { timeout: 15_000 },
-    ).catch(() => null);
-
-    expect(offered).not.toBeNull();
+      null, { timeout: 15_000 },
+    );
   });
 
   test('granting the session transitions to active state', async ({ page }) => {
@@ -237,14 +235,6 @@ test.describe('Capture pipeline — CV server integration', () => {
 
     // Press A to capture
     await pressButton(page, 'right', 'a-button');
-
-    // Wait for the capture pipeline to run
-    await page.waitForFunction(
-      () => !!window.__detectCalled || true,
-      { timeout: 3000 }
-    ).catch(() => {});
-
-    await page.waitForTimeout(500);
 
     // The detect call must have been made, and it must carry the frame and the prompt.
     await expect.poll(() => detectBody !== undefined, { timeout: 15_000 }).toBe(true);
