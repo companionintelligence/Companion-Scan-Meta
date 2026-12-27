@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
 const HARNESS = '/tests/harness/harness.html';
 
 async function waitForHarness(page) {
-  await page.waitForFunction(() => window.__harnessReady === true, { timeout: 5000 });
+  await page.waitForFunction(() => window.__harnessReady === true, null, { timeout: 5000 });
 }
 
 // ── AppState ──────────────────────────────────────────────────────────────

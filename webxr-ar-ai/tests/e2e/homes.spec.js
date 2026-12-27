@@ -34,7 +34,7 @@ async function bootApp(page) {
     body: JSON.stringify({ status: 'ok', detections: [], segments: [], result: {}, models: [] }),
   }));
   await page.goto('/');
-  await page.waitForFunction(() => !!window.__companionScan?.runCapture, { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__companionScan?.runCapture, null, { timeout: 20_000 });
   await grantXrSession(page, 20_000);
   await page.waitForTimeout(800);   // let IWSDK systems spin up
 }
@@ -189,7 +189,7 @@ async function bootAppForPlacement(page) {
     body: JSON.stringify({ status: 'ok', detections: [], segments: [], result: {}, models: [] }),
   }));
   await page.goto('/');
-  await page.waitForFunction(() => !!window.__companionScan?.placeDetections, { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__companionScan?.placeDetections, null, { timeout: 20_000 });
   await grantXrSession(page, 20_000);
   await page.waitForTimeout(800);
 }

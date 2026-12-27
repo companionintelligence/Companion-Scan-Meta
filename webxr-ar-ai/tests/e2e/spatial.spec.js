@@ -16,7 +16,7 @@ import { installIwer, grantXrSession } from './helpers/iwer-setup.js';
 const HARNESS = '/tests/harness/harness.html';
 
 async function waitForHarness(page) {
-  await page.waitForFunction(() => window.__harnessReady === true, { timeout: 5000 });
+  await page.waitForFunction(() => window.__harnessReady === true, null, { timeout: 5000 });
 }
 
 // ── SpatialPinManager integration (harness) ───────────────────────────────
@@ -262,17 +262,9 @@ test.describe('IWER XR planes → SpatialPins', () => {
 
     await page.goto('/');
 
-    // Wait up to 20s for the session to be offered (World.create runs async)
-    const offered = await page.waitForFunction(
-      () => window.__xrDevice?.sessionOffered === true,
-      { timeout: 20_000 },
-    ).catch(() => null);
-
-    if (offered) {
-      await grantXrSession(page, 20_000);
-      // Wait for the IWSDK systems to be running
-      await page.waitForTimeout(1000);
-    }
+    // Also require successful startup. A blank page can have no JavaScript errors.
+    await grantXrSession(page, 20_000);
+    await expect(page.locator('#co-overlay')).toHaveClass(/\bco-hidden\b/);
 
     // No unexpected JavaScript errors should have occurred during startup
     const errors = await page.evaluate(() => window.__jsErrors ?? []);
@@ -296,8 +288,8 @@ test.describe('IWER XR planes → SpatialPins', () => {
     // canvasContainer, so we check document-wide.
     await page.waitForFunction(
       () => document.querySelectorAll('canvas').length >= 1,
-      { timeout: 20_000 },
-    ).catch(() => null);
+      null, { timeout: 20_000 },
+    );
 
     // Grant session if offered (non-fatal)
     const offered = await page.evaluate(() => window.__xrDevice?.sessionOffered === true);

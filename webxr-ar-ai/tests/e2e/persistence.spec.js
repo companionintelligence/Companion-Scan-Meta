@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 import { installIwer } from './helpers/iwer-setup.js';
 
 async function appReady(page) {
-  await page.waitForFunction(() => !!window.__companionScan, { timeout: 15_000 });
+  await page.waitForFunction(() => !!window.__companionScan, null, { timeout: 15_000 });
 }
 
 function addTwoPinsAndSave() {

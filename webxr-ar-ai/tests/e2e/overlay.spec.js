@@ -57,7 +57,7 @@ test.describe('Desktop overlay', () => {
   test('adopts the model registry from the CV server', async ({ page }) => {
     await page.waitForFunction(
       () => window.__companionScan?.appState?.models?.length === 5,
-      { timeout: 15_000 },
+      null, { timeout: 15_000 },
     );
     const models = await page.evaluate(() => window.__companionScan.appState.models);
     expect(models).toContain('Local');

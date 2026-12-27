@@ -5,10 +5,11 @@
  * any of these builds an app that Horizon OS will not start, so it fails here instead.
  */
 import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import canon from '@companionintelligence/tokens/tokens.json';
 import { QUEST_APP_SOURCE } from '../../src/app/questApp.js';
-import { DEFAULT_QUEST_APP_PACKAGE } from '../../src/worker/rules.js';
+import { assetLinks, DEFAULT_QUEST_APP_PACKAGE } from '../../src/worker/rules.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -93,10 +94,37 @@ describe('Digital Asset Links settings', () => {
   it('serve the package the app is built with', () => {
     expect(DEFAULT_QUEST_APP_PACKAGE).toBe(twa.packageId);
     expect(wrangler).toMatch(new RegExp(`^QUEST_APP_PACKAGE = "${twa.packageId.replace(/\./g, '\\.')}"$`, 'm'));
-    expect(wrangler).toMatch(/^QUEST_APP_CERT_SHA256 = "[0-9A-Fa-f:, ]*"$/m);
+    const certificates = wrangler.match(/^QUEST_APP_CERT_SHA256 = "([^"]+)"$/m)?.[1];
+    const target = assetLinks({ QUEST_APP_CERT_SHA256: certificates })?.[0]?.target;
+    expect(target?.package_name).toBe(twa.packageId);
+    expect(target?.sha256_cert_fingerprints.length).toBeGreaterThan(0);
   });
 
   it('let the Worker answer /.well-known/assetlinks.json before the static files', () => {
     expect(wrangler).toMatch(/^run_worker_first = \[.*"\/\.well-known\/assetlinks\.json".*\]$/m);
+  });
+});
+
+describe('Quest release signing', () => {
+  const workflow = read('../../../.github/workflows/quest-app.yml');
+  const signJob = workflow.split(/^  sign:$/m)[1];
+
+  it('runs only on request from main in the release environment', () => {
+    expect(signJob).toContain("if: inputs.sign && github.ref == 'refs/heads/main'");
+    expect(signJob).toContain('environment: quest-release');
+    expect(workflow).toMatch(/^      sign:\n(?: {8}.*\n)*?        default: false$/m);
+  });
+
+  it('fails a requested signing job if either secret is missing', () => {
+    // Test just the presence guard. No secrets, signing tools or requests.
+    const guard = signJob.split('        run: |\n')[1].split('\n\n')[0];
+    for (const key of ['true', 'false']) {
+      for (const password of ['true', 'false']) {
+        const result = spawnSync('bash', ['-ec', guard], {
+          env: { HAS_QUEST_KEYSTORE_BASE64: key, HAS_QUEST_KEYSTORE_PASSWORD: password },
+        });
+        expect(result.status).toBe(key === 'true' && password === 'true' ? 0 : 1);
+      }
+    }
   });
 });

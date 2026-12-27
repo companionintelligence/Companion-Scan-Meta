@@ -16,6 +16,7 @@
  */
 
 import * as path from 'path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -30,12 +31,10 @@ const IWER_BUNDLE = path.resolve(__dirname, '../../../node_modules/iwer/build/iw
  * @param {boolean} [opts.stereoEnabled=false]  Disable stereo for headless tests
  */
 export async function installIwer(page, { stereoEnabled = false } = {}) {
-  // Inject the IWER browser bundle so window.iwer is available
-  await page.addInitScript({ path: IWER_BUNDLE });
-
-  // Create and install the XRDevice from metaQuest3 preset
+  // Separate addInitScript calls have no guaranteed execution order.
   await page.addInitScript(`
-    (() => {
+    ${readFileSync(IWER_BUNDLE, 'utf8')}
+    ;(() => {
       const { XRDevice, metaQuest3 } = window.IWER ?? {};
       if (!XRDevice || !metaQuest3) {
         console.error('[test] IWER not loaded — window.IWER is', typeof window.IWER);
@@ -56,7 +55,7 @@ export async function installIwer(page, { stereoEnabled = false } = {}) {
  * @param {number} [timeout=5000]
  */
 export async function waitForDevice(page, timeout = 5000) {
-  await page.waitForFunction(() => !!window.__xrDevice, { timeout });
+  await page.waitForFunction(() => !!window.__xrDevice, null, { timeout });
 }
 
 /**
@@ -66,7 +65,7 @@ export async function waitForDevice(page, timeout = 5000) {
  */
 export async function grantXrSession(page, timeout = 10000) {
   // Wait for the device to have an offered session
-  await page.waitForFunction(() => !!window.__xrDevice?.sessionOffered, { timeout });
+  await page.waitForFunction(() => !!window.__xrDevice?.sessionOffered, null, { timeout });
   // Grant it
   await page.evaluate(() => window.__xrDevice.grantOfferedSession());
 }
@@ -132,7 +131,7 @@ export async function getState(page) {
  * @param {import('@playwright/test').Page} page
  */
 export async function waitForAppReady(page, timeout = 15000) {
-  await page.waitForFunction(() => window.__appReady === true, { timeout });
+  await page.waitForFunction(() => window.__appReady === true, null, { timeout });
 }
 
 const SEM_BUNDLE = path.resolve(__dirname, '../../../node_modules/@iwer/sem/build/iwer-sem.min.js');
@@ -145,10 +144,10 @@ const SEM_BUNDLE = path.resolve(__dirname, '../../../node_modules/@iwer/sem/buil
  * @param {import('@playwright/test').Page} page
  */
 export async function installIwerWithSem(page) {
-  await page.addInitScript({ path: IWER_BUNDLE });
-  await page.addInitScript({ path: SEM_BUNDLE });
   await page.addInitScript(`
-    (() => {
+    ${readFileSync(IWER_BUNDLE, 'utf8')}
+    ;${readFileSync(SEM_BUNDLE, 'utf8')}
+    ;(() => {
       const { XRDevice, metaQuest3 } = window.IWER ?? {};
       const sem = window.IWER_SEM;
       if (!XRDevice || !sem) {

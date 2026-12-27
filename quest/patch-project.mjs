@@ -5,6 +5,8 @@
 //   node quest/patch-project.mjs <project-dir>
 //
 // - app/build.gradle: compileSdkVersion and targetSdkVersion 34. Bubblewrap's Quest template builds API 32.
+// - Use a permission-only service. Bubblewrap disables its default delegation service
+//   when notifications are off, so the browser could not reach the permission handler.
 // - build.gradle: mavenCentral() for jcenter(), which Meta's page says is gone.
 // - AndroidManifest.xml: android:installLocation="auto", head tracking required (the app is immersive), the launch
 //   activity left out of Recents, and the headsets the app runs on (com.oculus.supportedDevices).
@@ -25,6 +27,25 @@ const MANIFEST = 'app/src/main/AndroidManifest.xml';
 export const PATCHES = [
   { file: GRADLE, find: /(\bcompileSdkVersion[ \t]+)32\b/g, count: 1, replace: '$134' },
   { file: GRADLE, find: /(\btargetSdkVersion[ \t]+)32\b/g, count: 1, replace: '$134' },
+  // The Quest template references PermissionRequestActivity for enableXRScene, but normally
+  // adds its library and callback only as part of the much larger HorizonPlatformSDK feature.
+  {
+    file: GRADLE,
+    find: /^dependencies \{$/gm,
+    count: 1,
+    replace: `dependencies {
+    implementation 'com.meta.androidbrowserhelper:horizonpermissions:1.0.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'`,
+  },
+  {
+    file: MANIFEST,
+    find: /android:name="\.DelegationService"\s+android:enabled="@bool\/enableNotification"\s+android:exported="@bool\/enableNotification"/g,
+    count: 1,
+    replace: `android:name=".ScenePermissionService"
+            android:enabled="true"
+            android:exported="true"`,
+  },
   { file: ROOT_GRADLE, find: /\bjcenter\(\)/g, count: 2, replace: 'mavenCentral()' },
   {
     file: MANIFEST,
@@ -60,6 +81,9 @@ export const PATCHES = [
 export function patchProject(files) {
   if (files[MANIFEST]?.includes('com.oculus.supportedDevices')) {
     throw new Error(`${MANIFEST} already names com.oculus.supportedDevices: drop that patch from quest/patch-project.mjs`);
+  }
+  if (/horizonplatformsdk|horizonbilling|horizonpermissions/i.test(files[GRADLE])) {
+    throw new Error('Unexpected Horizon dependencies in the generated project. Check the SDK and permission handlers.');
   }
   const patched = { ...files };
   for (const { file, find, count, replace } of PATCHES) {
