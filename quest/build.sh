@@ -14,8 +14,8 @@
 # from https://meta.ci.computer, so deploy first. WEB_MANIFEST_URL points it at another
 # copy of the manifest for a dry run before a deploy.
 #
-# Steps, in the order `bubblewrap build` takes them: generate the Android project from
-# twa-manifest.json (`bubblewrap update`), `gradlew assembleRelease bundleRelease`, and
+# Generate the Android project from twa-manifest.json (`bubblewrap update`),
+# run `gradlew testReleaseUnitTest assembleRelease bundleRelease`, and
 # check the APK's zip alignment. In between, quest/patch-project.mjs brings the project
 # up to what the Meta Horizon Store asks (API 34 among them), and the notices go into the
 # APK's assets: this repository's LICENSE, NOTICE.md and THIRD_PARTY.md, and the licences
@@ -75,6 +75,12 @@ HOME="$bw_home" USERPROFILE="$bw_home" \
   --manifest="$project/twa-manifest.json" --directory="$project"
 node "$quest_dir/patch-project.mjs" "$project"
 
+# Keep the permission bridge separate from Bubblewrap's notification service. The
+# JVM test runs against the same AndroidX and Meta libraries used to build the shell.
+mkdir -p "$project/app/src/test/java"
+cp "$quest_dir/android/ScenePermissionService.java" "$project/app/src/main/java/"
+cp "$quest_dir/android/ScenePermissionServiceTest.java" "$project/app/src/test/java/"
+
 # The app's licence and notices travel inside the APK, as the PolyForm Notices clause asks.
 licences="$project/app/src/main/assets/licenses"
 mkdir -p "$licences"
@@ -114,7 +120,7 @@ done <<< "$libraries"
   cat "$quest_dir/notices/apache-2.0.txt"
 } > "$licences/ANDROID-LIBRARIES.txt"
 
-(cd "$project" && ./gradlew assembleRelease bundleRelease --stacktrace --no-daemon)
+(cd "$project" && ./gradlew testReleaseUnitTest assembleRelease bundleRelease --stacktrace --no-daemon)
 
 apk="$project/app/build/outputs/apk/release/app-release-unsigned.apk"
 aab="$project/app/build/outputs/bundle/release/app-release.aab"

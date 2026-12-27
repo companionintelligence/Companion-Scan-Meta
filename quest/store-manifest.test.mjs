@@ -5,14 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apkProblems } from './check-apk.mjs';
-import { patchProject, SUPPORTED_DEVICES, SERVICE } from './patch-project.mjs';
+import { patchProject, SUPPORTED_DEVICES } from './patch-project.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const template = (path) => read(`node_modules/@meta-quest/bubblewrap-core/template_project/${path}`);
 const twa = JSON.parse(read('twa-manifest.json'));
 
 const project = () => ({
-  [SERVICE]: template('app/src/main/java/DelegationService.java'),
   'app/build.gradle': template('app/build.gradle'),
   'build.gradle': template('build.gradle'),
   'app/src/main/AndroidManifest.xml': template('app/src/main/AndroidManifest.xml'),
@@ -38,11 +37,17 @@ test('the immersive shell keeps the permission callback without the platform or 
   assert.equal(twa.features.horizonPlatformSDK.enabled, false);
   assert.equal(Boolean(twa.features.horizonBilling?.enabled), false);
   assert.equal(twa.enableMicrophone, false);
+  assert.equal(twa.enableNotifications, false);
+  assert.equal(twa.host, 'meta.ci.computer');
+  assert.deepEqual(twa.additionalTrustedOrigins, []);
   assert.equal(twa.enableXRScene, true);
   assert.equal(twa.horizonOSAppMode, 'immersive');
   const output = patchProject(project());
   assert.match(output['app/build.gradle'], /com\.meta\.androidbrowserhelper:horizonpermissions:1\.0\.0/);
-  assert.match(output[SERVICE], /registerExtraCommandHandler\(new com\.meta\.androidbrowserhelper\.horizonpermissions\.PermissionRequestExtraCommandHandler\(\)\);/);
+  const manifest = output['app/src/main/AndroidManifest.xml'];
+  assert.match(manifest, /android:name="\.ScenePermissionService"\s+android:enabled="true"\s+android:exported="true"/);
+  assert.doesNotMatch(manifest, /android:name="\.DelegationService"/);
+  assert.ok(read('android/ScenePermissionService.java').includes(`package ${twa.packageId};`));
   const changed = project();
   changed['app/build.gradle'] += "implementation 'com.meta.androidbrowserhelper:horizonplatformsdk:1.1.0'";
   assert.throws(() => patchProject(changed), /Unexpected Horizon dependencies/);
@@ -78,6 +83,13 @@ const xmltree = (excludeFromRecents) => [
   '      E: uses-permission (line=10)',
   '        A: android:name="com.oculus.permission.HAND_TRACKING"',
   '      E: application (line=30)',
+  '          E: service (line=31)',
+  '            A: android:name="computer.ci.meta.twa.ScenePermissionService"',
+  '            A: android:enabled=true',
+  '            A: android:exported=true',
+  '              E: intent-filter',
+  '                  E: action',
+  '                    A: android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE"',
   '          E: activity (line=32)',
   '            A: android:name="com.meta.androidbrowserhelper.horizonpermissions.PermissionRequestActivity"',
   '            A: android:exported=false',
@@ -117,6 +129,10 @@ test('the APK rejects the old native shell, undeclared audio and missing permiss
     ['com.oculus.permission.USE_SCENE', 'android.permission.RECORD_AUDIO', /unexpected permission android.permission.RECORD_AUDIO/],
     ['com.oculus.permission.HAND_TRACKING', 'other', /missing permission com.oculus.permission.HAND_TRACKING/],
     ['exported=false', 'exported=true', /private Horizon permission activity/],
+    ['enabled=true', 'enabled=false', /enabled TWA/],
+    ['exported=true', 'exported=false', /enabled TWA/],
+    ['ScenePermissionService', 'DelegationService', /enabled TWA/],
+    ['TRUSTED_WEB_ACTIVITY_SERVICE', 'NOT_A_TWA', /enabled TWA/],
     ['PermissionRequestActivity', 'NoPermissionActivity', /private Horizon permission activity/],
   ]) {
     const errors = apkProblems({ ...apk, xmltree: apk.xmltree.replace(from, to) });

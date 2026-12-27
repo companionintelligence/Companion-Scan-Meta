@@ -129,8 +129,8 @@ quest/build.sh out 3 1.0.0                # unsigned APK and AAB in out/
 QUEST_KEYSTORE=release.keystore QUEST_KEYSTORE_PASSWORD=… quest/sign.sh out out/signed
 ```
 
-`quest/build.sh` takes the steps `bubblewrap build` takes (`bubblewrap update`, then `gradlew
-assembleRelease bundleRelease`, then the zip-alignment check) but keeps signing apart, gives
+`quest/build.sh` generates the wrapper with `bubblewrap update`, runs `gradlew
+testReleaseUnitTest assembleRelease bundleRelease` and checks ZIP alignment. It keeps signing apart, gives
 Bubblewrap a home directory of its own, patches the generated project and checks the APK (below),
 and puts the notices in the APK (further below). It also works in Git Bash on Windows, where
 `bubblewrap build` itself fails with `spawn EINVAL` (current Node refuses to start `gradlew.bat`
@@ -168,14 +168,24 @@ calls for a Horizon application ID when using in-app purchases. This shell omits
 Platform SDK metadata, including Bubblewrap’s placeholder ID. It keeps the permanent Android
 package name and the Digital Asset Links check. Verify the separate Dashboard listing before submission.
 
-The pinned generator normally supplies the scene permission handler together with its Platform
-SDK and billing dependencies. [The project patch](../quest/patch-project.mjs) supplies only
-the permission library and handler. The [manifest tests](../quest/store-manifest.test.mjs)
-cover the callback, private permission activity, scene and hand permissions, and rejection of
-other permissions or Platform SDK metadata. Notification delegation stays off. Verify on a
-signed headset that a fresh install can request, deny and later grant spatial data access.
-The generated service follows Bubblewrap’s notification switch, so checking the manifest alone
-cannot confirm that the headset delivers the request.
+Bubblewrap normally bundles the scene permission handler with its Platform SDK. Its generated
+service also uses the notification switch for both `android:enabled` and `android:exported`.
+Turning notifications off leaves the service unreachable from the browser. The
+[project patch](../quest/patch-project.mjs) includes only the permission library and registers
+[ScenePermissionService](../quest/android/ScenePermissionService.java) as the single exported
+Trusted Web Activity service. The permission activity itself stays private.
+
+The browser verifies the site association. Separately, the
+[AndroidX service](https://developer.android.com/reference/androidx/browser/trusted/TrustedWebActivityService)
+checks the browser caller against the provider token stored by Meta’s launcher. The service
+retains that check and accepts only explicit requests for the declared scene and hand
+permissions. Android handles the user decision. It rejects other requests, including
+notification delegation, camera and microphone. The package adds no new permissions.
+
+The [manifest tests](../quest/store-manifest.test.mjs) cover the service wiring and
+[Android tests](../quest/android/ScenePermissionServiceTest.java) use a synthetic browser
+with two signers on Robolectric API 34. The tests check dispatch and refusals. Verify the
+actual browser provider, permission prompts, denial and later grants on a signed headset.
 
 The old SDK supplied 4 KiB-aligned native libraries. The build now runs
 `node quest/check-apk.mjs app.apk app.aab` and rejects native libraries in either archive.

@@ -92,6 +92,14 @@ export function apkProblems({ badging, xmltree, size, packageId }) {
   if (requests.length !== 1 || requests[0].attributes.exported !== 'false') {
     problems.push('expected one private Horizon permission activity');
   }
+  const services = elements(tree, 'service');
+  const [service] = services;
+  if (services.length !== 1 || service.attributes.name !== `${packageId}.ScenePermissionService`
+      || service.attributes.enabled !== 'true' || service.attributes.exported !== 'true'
+      || !elements(service, 'action').some(({ attributes }) =>
+        attributes.name === 'android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE')) {
+    problems.push('expected only the enabled TWA scene permission service');
+  }
   const launchers = launchActivities(xmltree);
   if (!launchers.length) problems.push('no activity answers android.intent.action.MAIN');
   for (const activity of launchers) {
