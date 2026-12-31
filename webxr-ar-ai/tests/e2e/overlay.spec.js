@@ -23,6 +23,22 @@ test.describe('Desktop overlay', () => {
     await expect(overlay.locator('.co-key')).toHaveCount(6);
   });
 
+  test('keeps setup and calibration controls inside narrow screens', async ({ page }) => {
+    const overlay = page.locator('#co-overlay');
+    await expect(overlay).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 780 });
+      // The scene hides horizontal overflow, so the document width alone misses a clipped panel.
+      const panel = await overlay.boundingBox();
+      expect(panel.x + panel.width).toBeLessThanOrEqual(width - panel.x);
+      expect(await overlay.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      const reset = overlay.locator('#co-hfov-reset');
+      await reset.scrollIntoViewIfNeeded();
+      await expect(reset).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test('reports WebXR immersive-ar support (via IWER)', async ({ page }) => {
     await expect(page.locator('#co-xr-status')).toContainText(/immersive-ar supported/i, {
       timeout: 10_000,

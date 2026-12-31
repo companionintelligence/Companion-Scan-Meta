@@ -99,7 +99,7 @@ const NOTE_COLOR = {
 const STYLE = `
 #co-overlay {
   position: fixed; top: 16px; left: 16px; z-index: 1000;
-  width: 340px; max-height: calc(100dvh - 32px); overflow-y: auto;
+  width: min(340px, calc(100dvw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
   background: var(--ci-surface-3); color: var(--foreground);
   border: 1px solid var(--ci-border-2); border-radius: var(--radius-lg);
   font: 13px/1.5 var(--font-sans); letter-spacing: var(--font-letter-spacing);
@@ -166,6 +166,17 @@ const STYLE = `
 #co-overlay #co-enter-ar { margin-bottom: 0; }
 #co-overlay #co-enter-ar:disabled { opacity: 0.6; cursor: progress; }
 #co-enter-ar-note { margin-bottom: 8px; }
+
+/* Below the panel width plus both 16px insets, keep controls reachable without sideways scrolling. */
+@media (max-width: 371px) {
+  #co-overlay { overflow-wrap: anywhere; }
+  #co-overlay td:first-child { width: 76px; }
+  #co-overlay .co-row { flex-wrap: wrap; }
+  #co-overlay .co-row button { margin: 0; }
+  #co-overlay .co-row #co-server-url { flex-basis: 100%; }
+  #co-overlay .co-row:has(#co-hfov) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #co-overlay .co-row input[type="number"] { width: 100%; }
+}
 `;
 
 export class DesktopOverlay {
