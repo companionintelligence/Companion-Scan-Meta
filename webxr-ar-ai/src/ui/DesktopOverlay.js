@@ -27,6 +27,7 @@
  * dark sets without any literal values here.
  */
 
+import { createElement, Box, Camera, ChevronDown, Copy, Download, Gamepad2, Glasses, Server, Trash2, VideoOff } from 'lucide';
 import { appState } from '../app/AppState.js';
 import { PinSource } from '../spatial/SpatialPin.js';
 import {
@@ -70,7 +71,7 @@ export function healthDelayMs(failures) {
 const CV_HEALTH_BADGE = {
   online: '<span class="co-badge ok">Online</span>',
   'needs-token': '<span class="co-badge error">Needs token</span>',
-  offline: '<span class="co-badge error">Offline</span>',
+  offline: '<span class="co-badge info">Offline</span>',
 };
 
 /** The note under that row. Scene pins and GLB export still work without a CV server. */
@@ -99,14 +100,44 @@ const NOTE_COLOR = {
 const STYLE = `
 #co-overlay {
   position: fixed; top: 16px; left: 16px; z-index: 1000;
-  width: min(340px, calc(100dvw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
+  width: min(25rem, calc(100dvw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
   background: var(--ci-surface-3); color: var(--foreground);
   border: 1px solid var(--ci-border-2); border-radius: var(--radius-lg);
   font: 13px/1.5 var(--font-sans); letter-spacing: var(--font-letter-spacing);
-  padding: 16px;
+  padding: var(--ci-panel-padding); overflow-wrap: anywhere;
   box-shadow: var(--shadow-elev-2);
 }
-#co-overlay.co-hidden { display: none; }
+#co-overlay.co-hidden, #co-overlay [hidden] { display: none !important; }
+#co-overlay :is(button, summary, input, a):focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 2px;
+}
+#co-overlay svg {
+  width: var(--ci-icon-size); height: var(--ci-icon-size); flex: none;
+}
+#co-overlay .co-inline, #co-overlay summary {
+  display: flex; align-items: center; gap: var(--ci-icon-gap);
+}
+#co-overlay summary {
+  min-height: 2.75rem; cursor: pointer; list-style: none; color: var(--primary);
+  font-weight: 600; font-size: 0.9375rem;
+}
+#co-overlay summary:hover { text-decoration: underline; }
+#co-overlay summary::-webkit-details-marker { display: none; }
+#co-overlay summary svg:last-child { margin-left: auto; }
+#co-overlay details[open] summary svg:last-child { transform: rotate(180deg); }
+#co-overlay details { border-top: 1px solid var(--border); padding-block: 0.25rem; }
+#co-overlay details[open] { padding-bottom: 1rem; }
+#co-overlay .co-transfer {
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--card); padding: 0.875rem; margin-block: 1rem;
+}
+#co-overlay .co-transfer h2 { color: var(--primary); font-size: 1rem; margin: 0; }
+#co-overlay .co-transfer h2 svg { width: var(--ci-icon-size-lg); height: var(--ci-icon-size-lg); }
+#co-overlay .co-transfer p { margin: var(--ci-icon-gap) 0; }
+#co-overlay .co-transfer .co-row { margin-bottom: 0; }
+#co-overlay #co-copy-note:not(:empty) { margin-top: var(--ci-icon-gap); }
+#co-overlay .co-privacy { color: var(--muted-foreground); margin-bottom: 1rem; }
+#co-overlay .co-privacy svg { color: var(--primary); }
 #co-overlay .co-lockup { display: block; height: 34px; width: auto; margin-bottom: 10px; }
 #co-overlay .co-lockup-dark { display: none; }
 .dark #co-overlay .co-lockup-light { display: none; }
@@ -121,11 +152,10 @@ const STYLE = `
   letter-spacing: var(--type-label-tracking); text-transform: var(--type-label-transform);
   margin-bottom: 2px;
 }
-#co-overlay .co-sub { color: var(--muted-foreground); font-size: 12px; margin-bottom: 12px; }
+#co-overlay .co-sub { margin: 0.375rem 0 0; font-size: 0.9375rem; }
 #co-overlay table { width: 100%; border-collapse: collapse; }
 #co-overlay td { padding: 3px 0; vertical-align: top; }
 #co-overlay td:first-child { color: var(--muted-foreground); width: 96px; }
-#co-overlay tr[hidden] { display: none; }
 #co-overlay .co-section { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
 #co-overlay .co-badge {
   display: inline-block; padding: 0 8px; border-radius: var(--radius-control);
@@ -139,29 +169,43 @@ const STYLE = `
 #co-overlay button {
   background: var(--button-primary); color: var(--button-primary-foreground);
   border: 1px solid transparent; border-radius: var(--radius-control);
-  padding: 6px 12px; font: 600 13px var(--font-sans); cursor: pointer;
-  margin-right: 8px; margin-bottom: 6px;
+  display: inline-flex; align-items: center; gap: var(--ci-icon-gap); padding: 6px 12px; font: 600 0.875rem var(--font-sans); cursor: pointer;
+  min-height: var(--ci-icon-button-size, 2.75rem); justify-content: center;
   box-shadow: var(--button-primary-shadow);
 }
+#co-overlay button.ci-icon-button { width: var(--ci-icon-button-size, 2.75rem); padding: 0; }
 #co-overlay button:hover {
   background: var(--button-primary-hover); box-shadow: var(--button-primary-shadow-hover);
   transform: var(--button-primary-lift-hover);
 }
-#co-status-line { min-height: 18px; margin-top: 8px; font-weight: 600; }
+#co-status-line:not(:empty) { margin-top: var(--ci-icon-gap); font-weight: 600; }
 #co-overlay .co-legal { margin-top: 8px; font-size: 11.5px; }
 #co-overlay .co-legal a { color: var(--muted-foreground); }
-#co-overlay .co-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+#co-overlay .co-row { display: flex; gap: var(--ci-icon-gap); margin-block: var(--ci-icon-gap); align-items: center; }
 #co-overlay .co-row input {
   flex: 1; min-width: 0; border: 1px solid var(--ci-border-2); border-radius: var(--radius-control);
-  padding: 4px 6px; font: 12.5px var(--font-sans); color: var(--foreground); background: var(--background);
+  min-height: 2.75rem; padding: 4px 8px; font: 0.875rem var(--font-sans); color: var(--foreground); background: var(--background);
 }
-#co-overlay .co-row input[type="number"] { flex: 0 0 72px; }
 #co-overlay .co-label { color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
-#co-overlay .co-note { color: var(--muted-foreground); font-size: 11.5px; line-height: 1.4; }
+#co-overlay .co-note { color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.5; }
 #co-overlay .co-note:empty { display: none; }
 #co-conn-status { color: var(--muted-foreground); font-size: 11px; margin-top: 4px; }
 #co-overlay .co-ftue-title { font-weight: 600; margin-bottom: 2px; }
-#co-overlay .co-ftue-actions { flex-wrap: wrap; }
+#co-overlay .co-ftue-actions, #co-overlay .co-actions { flex-wrap: wrap; }
+#co-overlay .co-actions button { flex: 1 1 auto; }
+#co-overlay :is(#co-viewer, #co-clear, #co-hfov-reset, #co-oauth-disconnect) {
+  color: var(--primary); border-color: var(--ci-border-2); background: transparent; box-shadow: none;
+}
+#co-overlay #co-clear { color: var(--foreground); border-color: transparent; }
+#co-overlay #co-clear svg { color: var(--destructive); }
+#co-overlay :is(#co-viewer, #co-clear, #co-hfov-reset, #co-oauth-disconnect):hover {
+  background: var(--accent); border-color: var(--ring);
+}
+#co-overlay .co-row:has(#co-hfov) { display: grid; grid-template-columns: 1fr 1fr; }
+#co-overlay .co-row input[type="number"] { width: 100%; }
+#co-overlay #co-server-save { padding-inline: 8px; }
+#co-overlay #co-rec { margin-block: 0.75rem; overflow-wrap: anywhere; }
+#co-overlay #co-camera-section { margin-top: 0; }
 #co-overlay .co-ftue-actions button:disabled { opacity: 0.6; cursor: progress; }
 #co-overlay #co-enter-ar { margin-bottom: 0; }
 #co-overlay #co-enter-ar:disabled { opacity: 0.6; cursor: progress; }
@@ -169,13 +213,14 @@ const STYLE = `
 
 /* Below the panel width plus both 16px insets, keep controls reachable without sideways scrolling. */
 @media (max-width: 371px) {
-  #co-overlay { overflow-wrap: anywhere; }
+  #co-overlay .co-sub { font-size: 0.875rem; }
+  #co-overlay .co-transfer { margin-block: 0.625rem; }
+  #co-overlay .co-privacy { margin-bottom: 0.75rem; }
+  #co-overlay details:not([open]) { padding-block: 0; }
+  #co-overlay .co-actions { margin-block: 0; }
   #co-overlay td:first-child { width: 76px; }
   #co-overlay .co-row { flex-wrap: wrap; }
-  #co-overlay .co-row button { margin: 0; }
   #co-overlay .co-row #co-server-url { flex-basis: 100%; }
-  #co-overlay .co-row:has(#co-hfov) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #co-overlay .co-row input[type="number"] { width: 100%; }
 }
 `;
 
@@ -219,87 +264,112 @@ export class DesktopOverlay {
       <img class="co-lockup co-lockup-light" src="/brand/lockup-light.svg" alt="Companion Intelligence" />
       <img class="co-lockup co-lockup-dark" src="/brand/lockup-dark.svg" alt="" aria-hidden="true" />
       <h1>Companion Scan Quest</h1>
-      <div class="co-sub">Quest 3 world mapper — put on the headset and enter AR</div>
-      <div id="co-rec" class="co-badge error" hidden></div>
+      <p class="co-sub">Press Right A in AR to place scene pins without signing in or turning on the camera.</p>
+      <div id="co-rec" class="co-badge error" role="status" hidden></div>
       <div class="co-row" id="co-enter-ar-row">
         <button id="co-enter-ar">Enter AR</button>
       </div>
       <div id="co-enter-ar-note" class="co-note"></div>
-      <div class="co-section co-ftue" id="co-ftue">
-        <div class="co-brand">Set up</div>
-        <div id="co-ftue-title" class="co-ftue-title"></div>
-        <div id="co-ftue-detail" class="co-note"></div>
-        <div class="co-row co-ftue-actions">
-          <button id="co-ftue-primary">Sign in with Companion Intelligence</button>
-          <button id="co-ftue-check" hidden>Check this server</button>
-          <button id="co-ftue-use" hidden>Use this memory server</button>
-        </div>
-      </div>
-      <div class="co-section" style="margin-top: 0; border-top: 0; padding-top: 0;">
-        <div class="co-brand">Open on your Quest</div>
+      <section class="co-transfer" aria-labelledby="co-headset">
+        <h2 class="co-inline" id="co-headset">Open on your Quest</h2>
+        <p>Paste this link into Meta Quest Browser, then enter AR.</p>
         <div class="co-row">
           <input id="co-headset-link" type="text" readonly aria-label="Link to open on the headset" />
-          <button id="co-copy-link">Copy</button>
+          <button id="co-copy-link" class="ci-icon-button" aria-label="Copy headset link" title="Copy headset link"></button>
         </div>
-        <div id="co-copy-note" class="co-note"></div>
-      </div>
-      <table class="co-section">
-        <tr><td>WebXR</td><td id="co-xr-status"><span class="co-badge info">Checking…</span></td></tr>
-        <tr id="co-xr-hint" hidden><td></td><td class="co-note">Open this page in the Meta Quest Browser to scan a room.</td></tr>
-        <tr><td>CV server</td><td id="co-cv-status"><span class="co-badge info">Checking…</span></td></tr>
-        <tr id="co-cv-note" hidden><td></td><td class="co-note">No CV server answered. Scene pins and GLB export still work.</td></tr>
-        <tr><td>Pins</td><td id="co-pins">0 cv · 0 scene</td></tr>
-        <tr><td>Session</td><td id="co-session" style="word-break: break-all;"></td></tr>
-      </table>
+        <div id="co-copy-note" class="co-note" role="status"></div>
+      </section>
+      <div id="co-privacy" class="co-inline co-privacy">Camera off. If you turn it on, frames go to the local scan server.</div>
+      <details id="co-account">
+        <summary>Account and server</summary>
+        <div class="co-ftue" id="co-ftue">
+          <div id="co-ftue-title" class="co-ftue-title"></div>
+          <div id="co-ftue-detail" class="co-note"></div>
+          <div class="co-row co-ftue-actions">
+            <button id="co-ftue-primary">Sign in with Companion Intelligence</button>
+            <button id="co-ftue-check" hidden>Check this server</button>
+            <button id="co-ftue-use" hidden>Use this memory server</button>
+          </div>
+        </div>
+        <div class="co-section">
+          <label class="co-brand" for="co-server-url">Scan server</label>
+          <div class="co-row">
+            <input id="co-server-url" type="text" placeholder="Server URL (blank = same origin)" aria-label="Server URL" />
+            <button id="co-server-save">Save</button>
+          </div>
+          <button id="co-oauth-disconnect">Sign out</button>
+          <div id="co-conn-status"></div>
+        </div>
+      </details>
+      <details id="co-camera-settings">
+        <summary>Camera settings</summary>
+        <div id="co-camera-section">
+          <div class="co-row">
+            <span id="co-camera-state" class="co-badge info">Camera off</span>
+            <button id="co-camera-toggle">Turn camera on</button>
+          </div>
+          <div class="co-note">Off until you turn it on. While it is on, frames go only to the local scan server and the headset shows a red REC line. The Left stick also toggles it in the headset.</div>
+        </div>
+        <div class="co-section">
+          <div class="co-brand">Camera calibration</div>
+          <div class="co-row">
+            <label class="co-label" for="co-hfov">Camera FOV (°)</label>
+            <input id="co-hfov" type="number" min="21" max="159" step="1" inputmode="numeric" />
+            <button id="co-hfov-save">Save</button>
+            <button id="co-hfov-reset">Reset</button>
+          </div>
+          <div id="co-hfov-note" class="co-note"></div>
+        </div>
+      </details>
+      <details id="co-controls">
+        <summary>Controller guide</summary>
+        <div class="co-section">
+          <table>${LEGEND.map(([k, v]) => `<tr><td class="co-key">${k}</td><td>${v}</td></tr>`).join('')}</table>
+        </div>
+      </details>
+      <details id="co-session-details">
+        <summary>Room and session</summary>
+        <div class="co-section" id="co-room-section">
+          <div class="co-brand">Room</div>
+          <div class="co-row">
+            <label class="co-label" for="co-room">Name</label>
+            <input id="co-room" type="text" maxlength="120" aria-label="Room name" />
+            <button id="co-room-save">Save</button>
+          </div>
+          <div id="co-room-note" class="co-note"></div>
+          <div id="co-scan" class="co-note"></div>
+          <div class="co-brand">Planes</div>
+          <ul id="co-planes" class="co-note" style="margin: 0; padding-left: 18px;"></ul>
+        </div>
+        <table class="co-section">
+          <tr><td>WebXR</td><td id="co-xr-status"><span class="co-badge info">Checking…</span></td></tr>
+          <tr id="co-xr-hint" hidden><td></td><td class="co-note">Open this page in the Meta Quest Browser to scan a room.</td></tr>
+          <tr><td>CV server</td><td id="co-cv-status"><span class="co-badge info">Checking…</span></td></tr>
+          <tr id="co-cv-note" hidden><td></td><td class="co-note">No CV server answered. Scene pins and GLB export still work.</td></tr>
+          <tr><td>Pins</td><td id="co-pins">0 cv · 0 scene</td></tr>
+          <tr><td>Session</td><td id="co-session" style="word-break: break-all;"></td></tr>
+        </table>
+      </details>
       <div class="co-section">
-        <div class="co-row">
-          <input id="co-server-url" type="text" placeholder="Server URL (blank = same origin)" aria-label="Server URL" />
-          <button id="co-server-save">Save</button>
+        <div class="co-row co-actions">
+          <button id="co-download">Download GLB</button>
+          <button id="co-viewer">Open Viewer</button>
+          <button id="co-clear">Clear Scan</button>
         </div>
-        <button id="co-oauth-disconnect">Sign out</button>
-        <div id="co-conn-status"></div>
-      </div>
-      <div class="co-section">
-        <div class="co-brand">Camera calibration</div>
-        <div class="co-row">
-          <label class="co-label" for="co-hfov">Camera FOV (°)</label>
-          <input id="co-hfov" type="number" min="21" max="159" step="1" inputmode="numeric" />
-          <button id="co-hfov-save">Save</button>
-          <button id="co-hfov-reset">Reset</button>
-        </div>
-        <div id="co-hfov-note" class="co-note"></div>
-      </div>
-      <div class="co-section" id="co-camera-section">
-        <div class="co-brand">Camera</div>
-        <div class="co-row">
-          <span id="co-camera-state" class="co-badge info">Camera off</span>
-          <button id="co-camera-toggle">Turn camera on</button>
-        </div>
-        <div class="co-note">Off until you turn it on. While it is on, frames go only to the local scan server and the headset shows a red REC line. The Left stick also toggles it in the headset.</div>
-      </div>
-      <div class="co-section" id="co-room-section">
-        <div class="co-brand">Room</div>
-        <div class="co-row">
-          <label class="co-label" for="co-room">Name</label>
-          <input id="co-room" type="text" maxlength="120" aria-label="Room name" />
-          <button id="co-room-save">Save</button>
-        </div>
-        <div id="co-room-note" class="co-note"></div>
-        <div id="co-scan" class="co-note"></div>
-        <div class="co-brand">Planes</div>
-        <ul id="co-planes" class="co-note" style="margin: 0; padding-left: 18px;"></ul>
-      </div>
-      <div class="co-section">
-        <table>${LEGEND.map(([k, v]) => `<tr><td class="co-key">${k}</td><td>${v}</td></tr>`).join('')}</table>
-      </div>
-      <div class="co-section">
-        <button id="co-download">Download GLB</button>
-        <button id="co-viewer">Open Viewer</button>
-        <button id="co-clear">Clear Scan</button>
-        <div id="co-status-line"></div>
+        <div id="co-status-line" role="status"></div>
       </div>
       <div class="co-legal"><a href="/licenses.txt" target="_blank" rel="noopener">Licences</a></div>
     `;
+    const icon = node => createElement(node, { 'aria-hidden': 'true', focusable: 'false' });
+    for (const [selector, node] of [
+      ['#co-headset', Glasses], ['#co-copy-link', Copy], ['#co-privacy', VideoOff],
+      ['#co-account summary', Server], ['#co-camera-settings summary', Camera],
+      ['#co-controls summary', Gamepad2], ['#co-session-details summary', Box],
+      ['#co-download', Download], ['#co-clear', Trash2],
+    ]) {
+      this._root.querySelector(selector).prepend(icon(node));
+    }
+    for (const summary of this._root.querySelectorAll('summary')) summary.append(icon(ChevronDown));
     document.body.appendChild(this._root);
 
     this._root.querySelector('#co-session').textContent = appState.captureSessionId;
@@ -408,8 +478,7 @@ export class DesktopOverlay {
     const signOutBtn = this._root.querySelector('#co-oauth-disconnect');
 
     if (!this.connection) {
-      [urlInput.parentElement, signOutBtn, this._root.querySelector('#co-conn-status')]
-        .forEach(el => el.remove());
+      urlInput.closest('.co-section').remove();
       return;
     }
 
@@ -460,6 +529,10 @@ export class DesktopOverlay {
   /** The first-run flow: sign in, find the memory servers, use one. */
   _initFirstRun() {
     this._session = getSession();
+    // Keep active connections and returning sign-ins visible without asking first-time visitors to sign in.
+    if (this._session || this.connection?.isConnected() || this.connection?.getServerUrl()) {
+      this._root.querySelector('#co-account').open = true;
+    }
     this._discovery = null;
     this._root.querySelector('#co-ftue-primary').addEventListener('click', () => this._onFtuePrimary());
     this._root.querySelector('#co-ftue-use').addEventListener('click', () => this._useMemory());
@@ -500,6 +573,7 @@ export class DesktopOverlay {
     if (!this._root?.querySelector('#co-ftue-title')) return;
     const status = this._firstRun();
     this._note('#co-ftue-title', status.title, status.tone);
+    this._root.querySelector('#co-ftue-title').hidden = status.step === FTUE_STEP.SIGN_IN;
     this._note('#co-ftue-detail', status.detail, 'info');
 
     const primary = this._root.querySelector('#co-ftue-primary');
@@ -736,6 +810,7 @@ export class DesktopOverlay {
     }
     const toggle = this._root.querySelector('#co-camera-toggle');
     if (toggle) toggle.textContent = cameraToggleLabel(appState.cameraOn);
+    this._root.querySelector('#co-privacy').hidden = indicator.active;
     const rec = this._root.querySelector('#co-rec');
     if (rec) {
       rec.hidden = !indicator.active;

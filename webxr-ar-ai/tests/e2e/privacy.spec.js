@@ -63,6 +63,7 @@ test.describe('Camera privacy and the local scan', () => {
     expect(await page.evaluate(() => window.__companionScan.appState.cameraOn)).toBe(false);
     await expect(page.locator('#co-camera-state')).toHaveText('Camera off');
     await expect(page.locator('#co-rec')).toHaveAttribute('hidden', '');
+    await expect(page.locator('#co-privacy')).not.toHaveAttribute('hidden', '');
   });
 
   test('the Left stick turns the camera on: video only, and the REC line shows', async ({ page }) => {
@@ -75,6 +76,7 @@ test.describe('Camera privacy and the local scan', () => {
     expect(calls.some((c) => c.video)).toBe(true);
     expect(calls.some((c) => c.audio)).toBe(false);
     await expect(page.locator('#co-rec')).not.toHaveAttribute('hidden', '');
+    await expect(page.locator('#co-privacy')).toHaveAttribute('hidden', '');
     await expect(page.locator('#co-rec')).toContainText('REC camera');
     await expect(page.locator('#co-camera-state')).toContainText('REC camera');
   });
