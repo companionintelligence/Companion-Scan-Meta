@@ -2,8 +2,8 @@
 
 <p align="center"><strong>Quest 3 local world/space mapper — combines WebXR Scene Understanding with a local CV server</strong></p>
 
-[![release](https://img.shields.io/badge/release-not%20published-757575?style=flat-square)](https://github.com/companionintelligence/CI-Spatial-Web-Meta/releases)
-[![platform](https://img.shields.io/badge/platform-Quest%203%20%C2%B7%20WebXR%20%C2%B7%20Desktop%20viewer-0a6358?style=flat-square)](https://github.com/companionintelligence/CI-Spatial-Web-Meta)
+[![release](https://img.shields.io/badge/release-not%20published-757575?style=flat-square)](https://github.com/companionintelligence/Companion-Scan-Meta/releases)
+[![platform](https://img.shields.io/badge/platform-Quest%203%20%C2%B7%20WebXR%20%C2%B7%20Desktop%20viewer-0a6358?style=flat-square)](https://github.com/companionintelligence/Companion-Scan-Meta)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-0a6358?style=flat-square)](LICENSE)
 [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.com/invite/yQp9hwpzAa)
 
@@ -144,7 +144,6 @@ docker compose up --build
 
 ```bash
 cd webxr-ar-ai
-export NODE_AUTH_TOKEN="$(gh auth token)"   # the org's packages come from GitHub Packages (see Theme)
 npm ci
 npm run dev
 # Starts on https://0.0.0.0:8081
@@ -207,7 +206,7 @@ so the headset talks to the page's own origin, which avoids the browser's mixed-
 
 ```bash
 cd webxr-ar-ai
-npm ci                 # needs NODE_AUTH_TOKEN; see Theme
+npm ci
 npm run dev            # https://<PC-IP>:8081, the address the Quest opens
 ```
 
@@ -417,9 +416,9 @@ webxr-ar-ai/
 ├── vite.config.js
 ├── package.json
 ├── wrangler.toml                     # Cloudflare Worker: static assets on meta.ci.computer
-├── public/                           # Served as-is: _headers (security headers + CSP), manifest.webmanifest, favicon.svg, 404.html; brand/ is generated
+├── public/                           # Served as-is: _headers (security headers + CSP), manifest.webmanifest, favicon.svg, 404.html; brand/ contains checked-in public marks
 ├── scripts/
-│   └── sync-brand.mjs                # Copies the logo and icons from the pinned brand package, checks their hashes
+│   └── sync-brand.mjs                # Checks SHA-256 hashes for the public marks and font
 ├── tests/                            # unit/ (Vitest), e2e/ (Playwright), mocks/, harness/
 ├── src/
 │   ├── main.js                       # Entry: World.create + system wiring + session lifecycle
@@ -521,27 +520,26 @@ The GLB contains the snapshotted room geometry (anchor-relative transforms) and 
 
 ## Theme
 
-The look is the Companion Intelligence canon, shared company-wide. Colours,
-faces and tracking values come from `@companionintelligence/tokens` (the light
-and dark sets, the status colours and the `--ci-*` surfaces) and from the
-self-hosted Manrope in `@companionintelligence/fonts`, so no Google Fonts
-request is needed and the strict Content-Security-Policy holds. Both are pinned
-exactly in `webxr-ar-ai/package.json` and come from the org's GitHub Packages
-registry, which `webxr-ar-ai/.npmrc` configures. The token is read from the
-environment, never committed:
+The web app builds from public npm dependencies. The palette in
+`webxr-ar-ai/src/ui/quest-theme.json` holds the roles this app uses from CI-Common
+tokens 1.9.0. Vite generates the stylesheet from it, and three.js and canvas
+use the same source through `src/ui/theme.js`. The device selects the light or
+dark palette. The site serves the Latin Manrope variable font under the SIL
+Open Font License from its own origin.
 
 ```bash
 cd webxr-ar-ai
-export NODE_AUTH_TOKEN="$(gh auth token)"   # needs read:packages: gh auth refresh -s read:packages
 npm ci
-npm run lint:canon                            # ci-lint-canon, the canon gate
+npm run lint:canon
 ```
 
-The app never hard-codes a colour. CSS uses the canon custom properties, and
-the canvas and three.js code resolves the same values through
-`src/ui/theme.js`. The device's colour scheme sets the `dark` class, so the
-overlay and the viewer follow it. The unit suite enforces this: a literal
-colour or an off-canon face in the source fails `src/` tests.
+The public checks verify the npm origins, the theme on all three pages, the font
+and the checksums of the Quest site's existing marks. The main-branch CI workflow
+also runs the upstream canon lint and compares all rendered roles at 320, 390
+and 1440 px in both schemes. For a palette or brand update, update the matching
+reference versions in `ci.yml` and `scripts/check-common.mjs`. Maintainers can run
+`npm run brand:parity -- /path/to/reference/node_modules` with the reference
+packages installed separately and Playwright Chromium available.
 
 ## Testing
 
@@ -589,22 +587,19 @@ and builds use Cloudflare's build minutes, not GitHub Actions. Cloudflare's GitH
 already installed on the organization. To connect the repository once, open
 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), then
 `ci-webxr-meta` → **Settings** → **Builds** → **Connect** → GitHub →
-`companionintelligence/CI-Spatial-Web-Meta`, branch `main`:
+`companionintelligence/Companion-Scan-Meta`, branch `main`:
 
 | Setting | Value |
 | --- | --- |
 | Root directory | `webxr-ar-ai` |
 | Build command | `npm run build` (Workers Builds installs the dependencies from `package-lock.json` first) |
 | Deploy command | `npx wrangler deploy` |
-| Build variables and secrets | `NODE_AUTH_TOKEN`, as a secret: a [classic personal access token](https://github.com/settings/tokens/new?scopes=read:packages&description=Cloudflare%20build%20ci-webxr-meta) with only `read:packages` |
+| Build variables and secrets | None needed for the public build |
 | API token | Cloudflare's default |
 | [Build watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/) | Include `webxr-ar-ai/*`, so commits that change only docs or `quest/` do not redeploy |
 | Non-production branch builds | Off |
 
-The token is there because the install reads `@companionintelligence/fonts`, `tokens`,
-`assets`, `config` and `content` from GitHub Packages (`webxr-ar-ai/.npmrc`), and GitHub's
-package registry accepts only classic tokens. The packages' **Manage Actions access**
-grant covers GitHub Actions, not Cloudflare's builder. The Worker's name in the dashboard
+The Worker's name in the dashboard
 must stay `ci-webxr-meta`, the `name` in `wrangler.toml`. The optional build variables from
 `.env.example` go in the same list if you want them in the build.
 
@@ -620,8 +615,6 @@ check that `/`, `/api/health`, `/manifest.webmanifest` and `/licenses.txt` answe
 
 ```bash
 cd webxr-ar-ai
-gh auth refresh -s read:packages             # once, so npm ci can read the org's packages
-export NODE_AUTH_TOKEN="$(gh auth token)"
 npm ci
 npx wrangler login                           # once per machine
 npm run deploy                               # vite build && wrangler deploy
@@ -635,22 +628,20 @@ and it deploys only with its `deploy` input on, from `main`. With it off, the de
 run is a dry run: it installs and builds the site, and deploys nothing.
 
 ```bash
-gh workflow run deploy.yml --repo companionintelligence/CI-Spatial-Web-Meta --ref main -f deploy=true
+gh workflow run deploy.yml --repo companionintelligence/Companion-Scan-Meta --ref main -f deploy=true
 ```
 
-It needs the first of these for any run, and the two secrets to deploy:
+Only deployment needs the two secrets below. The separate CI-Common parity job
+in `ci.yml` reads the reference packages with its main-branch job token. For
+that check only, grant this repository read access under **Manage Actions access**
+for the tokens, assets, fonts and config packages in GitHub Packages.
 
-1. **Read access to the org's packages.** `npm ci` (in `deploy.yml` and `ci.yml`) reads the
-   five packages with the run's `GITHUB_TOKEN`, which works only while each package grants
-   this repository access: **Package settings** → **Manage Actions access** →
-   `CI-Spatial-Web-Meta`, role **Read**. All five do. Without it `npm ci` stops with
-   `403 permission_denied: read_package`.
-2. **`CLOUDFLARE_API_TOKEN`**, a repository secret (Settings → Secrets and variables →
+1. **`CLOUDFLARE_API_TOKEN`**, a repository secret (Settings → Secrets and variables →
    Actions → Secrets). In the Cloudflare dashboard: Account API tokens → Create token →
    the **Edit Cloudflare Workers** template, limited to this account and the `ci.computer`
    zone. It needs Workers Scripts Edit, and Workers Routes Edit on the zone, so the
    `meta.ci.computer` custom domain can attach.
-3. **`CLOUDFLARE_ACCOUNT_ID`**, a repository secret.
+2. **`CLOUDFLARE_ACCOUNT_ID`**, a repository secret.
 
 With `deploy` on, the workflow checks the two secrets before it installs anything, and
 after the deploy it checks that `/`, `/api/health` and `/robots.txt` answer on

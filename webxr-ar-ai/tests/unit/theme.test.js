@@ -1,10 +1,10 @@
 /**
- * Unit tests for the canon theme: colours resolved from tokens.json for code
+ * Unit tests for the canon theme: colours resolved from quest-theme.json for code
  * that cannot read CSS variables, the colour-scheme follow, and the helpers.
  * The expected hex values are the published canon (@companionintelligence/tokens).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import canon from '@companionintelligence/tokens/tokens.json';
+import canon from '../../src/ui/quest-theme.json';
 
 const {
   FONT_STACK,
@@ -75,40 +75,40 @@ function makeWindow({ dark = false, withMeta = false } = {}) {
   };
 }
 
-describe('canon colours from tokens.json', () => {
+describe('canon colours from quest-theme.json', () => {
   it('resolves the light and dark primary to the published canon', () => {
-    expect(canonColor('primary', 'light')).toBe(canon.light.primary.hex);
-    expect(canonColor('primary', 'dark')).toBe(canon.dark.primary.hex);
+    expect(canonColor('primary', 'light')).toBe(canon.light.primary);
+    expect(canonColor('primary', 'dark')).toBe(canon.dark.primary);
   });
 
   it('resolves the semantic status set per scheme', () => {
-    expect(canonColor('success', 'light')).toBe(canon.status.light.success.hex);
-    expect(canonColor('success', 'dark')).toBe(canon.status.dark.success.hex);
-    expect(canonColor('warning', 'light')).toBe(canon.status.light.warning.hex);
-    expect(canonColor('warning', 'dark')).toBe(canon.status.dark.warning.hex);
-    expect(canonColor('info', 'dark')).toBe(canon.status.dark.info.hex);
+    expect(canonColor('success', 'light')).toBe(canon.light.success);
+    expect(canonColor('success', 'dark')).toBe(canon.dark.success);
+    expect(canonColor('warning', 'light')).toBe(canon.light.warning);
+    expect(canonColor('warning', 'dark')).toBe(canon.dark.warning);
+    expect(canonColor('info', 'dark')).toBe(canon.dark.info);
   });
 
   it('resolves the surfaces and text roles per scheme', () => {
-    expect(canonColor('background', 'dark')).toBe(canon.dark.background.hex);
-    expect(canonColor('foreground', 'dark')).toBe(canon.dark.foreground.hex);
-    expect(canonColor('muted-foreground', 'dark')).toBe(canon.dark['muted-foreground'].hex);
-    expect(canonColor('destructive', 'light')).toBe(canon.light.destructive.hex);
-    expect(canonColor('ci-surface-3', 'dark')).toBe(canon.surfaces.dark['surface-3'].hex);
+    expect(canonColor('background', 'dark')).toBe(canon.dark.background);
+    expect(canonColor('foreground', 'dark')).toBe(canon.dark.foreground);
+    expect(canonColor('muted-foreground', 'dark')).toBe(canon.dark['muted-foreground']);
+    expect(canonColor('destructive', 'light')).toBe(canon.light.destructive);
+    expect(canonColor('ci-surface-3', 'dark')).toBe(canon.dark['ci-surface-3']);
   });
 
   it('resolves the mode-independent accents whatever the scheme', () => {
     for (const scheme of SCHEMES) {
-      expect(canonColor('cta', scheme)).toBe(canon.cta.cta.hex);
-      expect(canonColor('level-red', scheme)).toBe(canon.level.red.hex);
-      expect(canonColor('level-blue', scheme)).toBe(canon.level.blue.hex);
-      expect(canonColor('heat', scheme)).toBe(canon.heat.heat.hex);
-      expect(canonColor('mark-deep', scheme)).toBe(canon.mark['mark-deep'].hex);
+      expect(canonColor('cta', scheme)).toBe(canon.common.cta);
+      expect(canonColor('level-red', scheme)).toBe(canon.common['level-red']);
+      expect(canonColor('level-blue', scheme)).toBe(canon.common['level-blue']);
+      expect(canonColor('heat', scheme)).toBe(canon.common.heat);
+      expect(canonColor('mark-deep', scheme)).toBe(canon.common['mark-deep']);
     }
   });
 
   it('falls back to the light set for an unknown scheme name', () => {
-    expect(canonColor('primary', 'sepia')).toBe(canon.light.primary.hex);
+    expect(canonColor('primary', 'sepia')).toBe(canon.light.primary);
   });
 
   it('rejects a role that is not in the canon map', () => {
@@ -117,9 +117,9 @@ describe('canon colours from tokens.json', () => {
 
   it('uses the page scheme when none is given', () => {
     vi.stubGlobal('document', makeDocument(makeRoot(['dark'])));
-    expect(canonColor('primary')).toBe(canon.dark.primary.hex);
+    expect(canonColor('primary')).toBe(canon.dark.primary);
     vi.stubGlobal('document', makeDocument(makeRoot()));
-    expect(canonColor('primary')).toBe(canon.light.primary.hex);
+    expect(canonColor('primary')).toBe(canon.light.primary);
   });
 });
 
@@ -146,7 +146,7 @@ describe('threeColor, withAlpha, cssVar', () => {
 
 describe('theme constants', () => {
   it('uses the canon sans stack for canvas text', () => {
-    expect(FONT_STACK).toBe(canon.font.stack);
+    expect(FONT_STACK).toBe(canon.common['font-sans']);
     expect(FONT_STACK).toContain('Manrope');
   });
 
@@ -176,18 +176,18 @@ describe('initColorScheme', () => {
     expect(win.root.classes.has('dark')).toBe(true);
     expect(win.document._meta).toBeNull();   // created below, not via querySelector
     expect(win.document.head.children).toHaveLength(1);
-    expect(win.document.head.children[0].content).toBe(canon.dark.background.hex);
+    expect(win.document.head.children[0].content).toBe(canon.dark.background);
   });
 
   it('follows the device when its scheme changes, and stops on request', () => {
     const win = makeWindow({ dark: false, withMeta: true });
     const stop = initColorScheme(win);
     expect(win.root.classes.has('dark')).toBe(false);
-    expect(win.document._meta.content).toBe(canon.light.background.hex);
+    expect(win.document._meta.content).toBe(canon.light.background);
 
     win.query._flip(true);
     expect(win.root.classes.has('dark')).toBe(true);
-    expect(win.document._meta.content).toBe(canon.dark.background.hex);
+    expect(win.document._meta.content).toBe(canon.dark.background);
 
     expect(win.query._listenerCount()).toBe(1);
     stop();

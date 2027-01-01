@@ -1,7 +1,4 @@
-/**
- * The published canon, read from the installed @companionintelligence/tokens
- * package, so e2e expectations follow the canon rather than hard-coded values.
- */
+/** The same application palette used to generate the browser stylesheet. */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 
 export const canon = JSON.parse(
-  readFileSync(resolve(here, '../../../node_modules/@companionintelligence/tokens/src/tokens.json'), 'utf8'),
+  readFileSync(resolve(here, '../../../src/ui/quest-theme.json'), 'utf8'),
 );
 
 /** '#0a6358' → 'rgb(10, 99, 88)', the form getComputedStyle reports. */

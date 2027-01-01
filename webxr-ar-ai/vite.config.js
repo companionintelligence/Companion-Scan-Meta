@@ -1,3 +1,4 @@
+import { questTheme } from './scripts/theme-css.mjs';
 import { defineConfig } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
 import { resolve } from 'path';
@@ -6,7 +7,7 @@ import { fileURLToPath } from 'url';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
-  plugins: [mkcert()],
+  plugins: [mkcert(), questTheme],
   resolve: {
     alias: {
       // @iwsdk/core 0.3.1 imports HDRLoader which was renamed to RGBELoader in three r167+

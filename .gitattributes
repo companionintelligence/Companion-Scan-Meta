@@ -1,2 +1,6 @@
 # Shell scripts run on Linux runners and in Git Bash: keep them LF everywhere.
 *.sh text eol=lf
+
+# Preserve every byte of the published artwork for the SHA-256 checks, even on Windows.
+webxr-ar-ai/public/brand/*.svg -text -whitespace
+webxr-ar-ai/public/favicon.svg -text -whitespace

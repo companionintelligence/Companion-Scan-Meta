@@ -27,8 +27,8 @@ import { TEST_HOMES, homeToScanFixture } from '../fixtures/homes.js';
 import * as connection from '../net/ServerConnection.js';
 import { beginSignIn, clearSession, finishSignIn, getSession } from '../net/PortalSession.js';
 import { FONT_STACK, canonColor, initColorScheme, threeColor, withAlpha } from '../ui/theme.js';
-import '@companionintelligence/tokens/tokens.css';
-import '@companionintelligence/fonts/manrope.css';
+import 'virtual:quest-theme.css';
+import '../ui/typography.css';
 
 // The canon colour set follows the device (light or dark) for the whole page.
 initColorScheme();

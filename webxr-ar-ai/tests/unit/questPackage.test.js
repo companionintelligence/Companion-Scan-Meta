@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import canon from '@companionintelligence/tokens/tokens.json';
+import canon from '../../src/ui/quest-theme.json';
 import { QUEST_APP_SOURCE } from '../../src/app/questApp.js';
 import { assetLinks, DEFAULT_QUEST_APP_PACKAGE } from '../../src/worker/rules.js';
 
@@ -16,7 +16,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('../../public/manifest.webmanifest'));
 const twa = JSON.parse(read('../../../quest/twa-manifest.json'));
 const wrangler = read('../../wrangler.toml');
-const syncBrand = read('../../scripts/sync-brand.mjs');
+const brand = JSON.parse(read('../../scripts/brand-files.json'));
 const SITE = 'https://meta.ci.computer';
 
 describe('web app manifest', () => {
@@ -36,8 +36,8 @@ describe('web app manifest', () => {
   });
 
   it('uses the canon dark background, the scheme the headset surfaces use', () => {
-    expect(manifest.background_color).toBe(canon.dark.background.hex);
-    expect(manifest.theme_color).toBe(canon.dark.background.hex);
+    expect(manifest.background_color).toBe(canon.dark.background);
+    expect(manifest.theme_color).toBe(canon.dark.background);
   });
 
   it('points at the app\'s own icons, committed in public/ at the sizes they claim', () => {
@@ -46,8 +46,8 @@ describe('web app manifest', () => {
     expect(manifest.icons.some((icon) => icon.purpose === 'maskable')).toBe(true);
     for (const icon of manifest.icons) {
       expect(icon.type).toBe('image/png');
-      // sync-brand.mjs writes the company mark's files; the app's icons are not among them.
-      expect(syncBrand).not.toContain(`'${icon.src.replace(/^\//, '')}']`);
+      // The app's icons are separate from the company mark.
+      expect(brand.map(item => item.target)).not.toContain(icon.src.slice(1));
       const png = readFileSync(new URL(`../../public${icon.src}`, import.meta.url));
       expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);
     }

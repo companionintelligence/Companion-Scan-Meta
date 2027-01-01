@@ -7,8 +7,8 @@ https://polyformproject.org/licenses/noncommercial/1.0.0
 Required Notice: Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer)
 
 The third-party software in this web app, each with its licence text, as its licence asks.
-The first-party @companionintelligence packages are Companion Intelligence's own (CI-Common,
-CI-Commercial-1.0); the Manrope font they include is listed below with its licence.
+The Companion Intelligence marks belong to Companion Intelligence. Manrope is listed below
+with its licence.
 
 Loaded at run time from public CDNs, not part of this app:
 - Controller models: @webxr-input-profiles/assets 1.0, through IWSDK: MIT, from cdn.jsdelivr.net
@@ -1261,9 +1261,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@companionintelligence/fonts 1.0.0
-CI-Commercial-1.0 (CI-Common); the Manrope font is OFL-1.1
-https://github.com/companionintelligence/CI-Common
+Manrope Latin variable font
+OFL-1.1
 ------------------------------------------------------------------------------
 Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope)
 

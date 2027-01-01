@@ -1,3 +1,4 @@
+import { questTheme } from './scripts/theme-css.mjs';
 import { mockOrigin } from './tests/mock-port.js';
 /**
  * Vite config for testing — plain HTTP, no mkcert, port 4174.
@@ -10,6 +11,7 @@ import { fileURLToPath } from 'url';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
+  plugins: [questTheme],
   resolve: {
     alias: {
       'three/examples/jsm/loaders/HDRLoader.js': resolve(__dirname, 'src/shims/HDRLoader.js'),
