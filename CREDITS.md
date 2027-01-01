@@ -39,6 +39,7 @@ Everything else the app's runtime dependencies bring in.
 | <img src="https://github.com/fb55.png?size=40" width="20" height="20" alt=""> | [`entities`](https://github.com/fb55/entities) | BSD-2-Clause | Encode & decode XML and HTML entities with ease & speed |
 | <img src="https://github.com/remarkablemark.png?size=40" width="20" height="20" alt=""> | [`inline-style-parser`](https://github.com/remarkablemark/inline-style-parser) | MIT | An inline style parser. |
 | <img src="https://github.com/chaijs.png?size=40" width="20" height="20" alt=""> | [`loupe`](https://github.com/chaijs/loupe) | MIT | Inspect utility for Node.js and browsers |
+| <img src="https://github.com/lucide-icons.png?size=40" width="20" height="20" alt=""> | [`lucide`](https://github.com/lucide-icons/lucide) | ISC | A Lucide icon library package for web and javascript applications. |
 | <img src="https://github.com/inikulin.png?size=40" width="20" height="20" alt=""> | [`parse5`](https://github.com/inikulin/parse5) | MIT | HTML parser and serializer. |
 | <img src="https://github.com/chaijs.png?size=40" width="20" height="20" alt=""> | [`pathval`](https://github.com/chaijs/pathval) | MIT | Object value retrieval given a string path |
 | <img src="https://github.com/facebook.png?size=40" width="20" height="20" alt=""> | [`react`](https://github.com/facebook/react) | MIT | React is a JavaScript library for building user interfaces. |

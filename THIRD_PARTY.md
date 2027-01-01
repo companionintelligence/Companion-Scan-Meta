@@ -6,7 +6,7 @@ What Companion Scan Quest is built from, read from `webxr-ar-ai/package-lock.jso
 ## In the web app
 
 The runtime dependencies (`dependencies` in `webxr-ar-ai/package.json`) and everything they
-depend on, as the lockfile resolves them: 33 packages, 2 of them first-party. The bundle
+depend on, as the lockfile resolves them: 34 packages, 2 of them first-party. The bundle
 holds only the parts the app imports, so this list is a superset. The licence text of each
 ships with the site at [/licenses.txt](https://meta.ci.computer/licenses.txt) (`webxr-ar-ai/public/licenses.txt`),
 which the Quest app opens too.
@@ -36,6 +36,7 @@ which the Quest app opens too.
 | [`entities`](https://github.com/fb55/entities) | 6.0.1 | BSD-2-Clause |
 | [`inline-style-parser`](https://github.com/remarkablemark/inline-style-parser) | 0.2.7 | MIT |
 | [`loupe`](https://github.com/chaijs/loupe) | 3.2.1 | MIT |
+| [`lucide`](https://github.com/lucide-icons/lucide) | 1.23.0 | ISC |
 | [`parse5`](https://github.com/inikulin/parse5) | 7.3.0 | MIT |
 | [`pathval`](https://github.com/chaijs/pathval) | 2.0.1 | MIT |
 | [`react`](https://github.com/facebook/react) | 19.2.4 | MIT |
@@ -45,7 +46,7 @@ which the Quest app opens too.
 | [`yoga-layout`](https://github.com/facebook/yoga) | 3.2.1 | MIT |
 | [`zustand`](https://github.com/pmndrs/zustand) | 4.5.7 | MIT |
 
-By licence: MIT 28 · Apache-2.0 1 · Apache-2.0 AND OFL-1.1 1 · BSD-2-Clause 1.
+By licence: MIT 28 · Apache-2.0 1 · Apache-2.0 AND OFL-1.1 1 · BSD-2-Clause 1 · ISC 1.
 
 ### First-party
 
@@ -54,7 +55,7 @@ Companion Intelligence's own packages, from the CI-Common repository.
 | Package | Version | What ships | Licence |
 | --- | --- | --- | --- |
 | `@companionintelligence/fonts` | 1.0.0 | Self-hosted Manrope (manrope.css and its woff2) | CI-Commercial-1.0 (CI-Common); the Manrope font is OFL-1.1 |
-| `@companionintelligence/tokens` | 1.6.0 | Design tokens: tokens.css in the bundle | CI-Commercial-1.0 (CI-Common) |
+| `@companionintelligence/tokens` | 1.9.0 | Design tokens: tokens.css in the bundle | CI-Commercial-1.0 (CI-Common) |
 | `@companionintelligence/assets` | 1.5.2 | Logo and icon files that scripts/sync-brand.mjs copies into public/ | CI-Commercial-1.0 (CI-Common) |
 
 ### Loaded at run time, not bundled
@@ -66,7 +67,7 @@ Companion Intelligence's own packages, from the CI-Common repository.
 
 ## Build and test tools
 
-The direct `devDependencies`, which never ship. The lockfile pins 483 packages in all.
+The direct `devDependencies`, which never ship. The lockfile pins 484 packages in all.
 
 | Package | Version | Licence |
 | --- | --- | --- |

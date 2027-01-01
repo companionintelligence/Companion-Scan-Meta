@@ -78,8 +78,10 @@ test.describe('First-run flow', () => {
     await installIwer(page);
   });
 
-  test('asks a visitor who is not signed in to sign in first', async ({ page }) => {
+  test('offers sign-in to a visitor who opens account setup', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('#co-ftue-primary')).toBeHidden();
+    await page.click('#co-account summary');
     await expect(page.locator('#co-ftue-title')).toHaveText('Sign in with Companion Intelligence');
     await expect(page.locator('#co-ftue-primary')).toHaveText('Sign in with Companion Intelligence');
     await expect(page.locator('#co-ftue-use')).toBeHidden();
@@ -97,6 +99,7 @@ test.describe('First-run flow', () => {
       authorize = new URL(route.request().url());
       route.fulfill({ status: 200, contentType: 'text/plain', body: 'Portal stub' });
     });
+    await page.click('#co-account summary');
     await page.click('#co-ftue-primary');
 
     await expect.poll(() => authorize).not.toBeNull();

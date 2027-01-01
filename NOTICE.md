@@ -17,7 +17,7 @@ texts go with every copy. They do:
 
 ## Copyleft and reciprocal licences
 
-None. The web app's third-party code is under permissive licences (Apache-2.0, BSD-2-Clause, MIT),
+None. The web app's third-party code is under permissive licences (Apache-2.0, BSD-2-Clause, ISC, MIT),
 and its fonts under the SIL Open Font License 1.1, which lets them be bundled with
 software under any licence as long as their licence goes with them.
 

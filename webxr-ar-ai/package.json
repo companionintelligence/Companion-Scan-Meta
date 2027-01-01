@@ -29,13 +29,14 @@
   },
   "dependencies": {
     "@companionintelligence/fonts": "1.0.0",
-    "@companionintelligence/tokens": "1.6.0",
+    "@companionintelligence/tokens": "1.9.0",
     "@iwsdk/core": "0.3.1",
+    "lucide": "1.23.0",
     "three": "^0.183.2"
   },
   "devDependencies": {
     "@companionintelligence/assets": "1.5.2",
-    "@companionintelligence/config": "1.6.0",
+    "@companionintelligence/config": "1.9.0",
     "@iwer/sem": "^0.2.5",
     "@playwright/test": "^1.58.2",
     "@vitest/coverage-v8": "^4.1.0",

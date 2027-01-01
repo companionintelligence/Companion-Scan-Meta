@@ -77,38 +77,38 @@ function makeWindow({ dark = false, withMeta = false } = {}) {
 
 describe('canon colours from tokens.json', () => {
   it('resolves the light and dark primary to the published canon', () => {
-    expect(canonColor('primary', 'light')).toBe('#0a6358');
-    expect(canonColor('primary', 'dark')).toBe('#c5e8dc');
+    expect(canonColor('primary', 'light')).toBe(canon.light.primary.hex);
+    expect(canonColor('primary', 'dark')).toBe(canon.dark.primary.hex);
   });
 
   it('resolves the semantic status set per scheme', () => {
     expect(canonColor('success', 'light')).toBe(canon.status.light.success.hex);
-    expect(canonColor('success', 'dark')).toBe('#34d399');
-    expect(canonColor('warning', 'light')).toBe('#855500');
-    expect(canonColor('warning', 'dark')).toBe('#fbbf24');
-    expect(canonColor('info', 'dark')).toBe('#38bdf8');
+    expect(canonColor('success', 'dark')).toBe(canon.status.dark.success.hex);
+    expect(canonColor('warning', 'light')).toBe(canon.status.light.warning.hex);
+    expect(canonColor('warning', 'dark')).toBe(canon.status.dark.warning.hex);
+    expect(canonColor('info', 'dark')).toBe(canon.status.dark.info.hex);
   });
 
   it('resolves the surfaces and text roles per scheme', () => {
-    expect(canonColor('background', 'dark')).toBe('#041620');
-    expect(canonColor('foreground', 'dark')).toBe('#e8f2f4');
-    expect(canonColor('muted-foreground', 'dark')).toBe('#a3babf');
-    expect(canonColor('destructive', 'light')).toBe('#da302f');
-    expect(canonColor('ci-surface-3', 'dark')).toBe('#143e48');
+    expect(canonColor('background', 'dark')).toBe(canon.dark.background.hex);
+    expect(canonColor('foreground', 'dark')).toBe(canon.dark.foreground.hex);
+    expect(canonColor('muted-foreground', 'dark')).toBe(canon.dark['muted-foreground'].hex);
+    expect(canonColor('destructive', 'light')).toBe(canon.light.destructive.hex);
+    expect(canonColor('ci-surface-3', 'dark')).toBe(canon.surfaces.dark['surface-3'].hex);
   });
 
   it('resolves the mode-independent accents whatever the scheme', () => {
     for (const scheme of SCHEMES) {
-      expect(canonColor('cta', scheme)).toBe('#069b5b');
-      expect(canonColor('level-red', scheme)).toBe('#ef4444');
-      expect(canonColor('level-blue', scheme)).toBe('#0ea5e9');
-      expect(canonColor('heat', scheme)).toBe('#ff3f00');
-      expect(canonColor('mark-deep', scheme)).toBe('#066c80');
+      expect(canonColor('cta', scheme)).toBe(canon.cta.cta.hex);
+      expect(canonColor('level-red', scheme)).toBe(canon.level.red.hex);
+      expect(canonColor('level-blue', scheme)).toBe(canon.level.blue.hex);
+      expect(canonColor('heat', scheme)).toBe(canon.heat.heat.hex);
+      expect(canonColor('mark-deep', scheme)).toBe(canon.mark['mark-deep'].hex);
     }
   });
 
   it('falls back to the light set for an unknown scheme name', () => {
-    expect(canonColor('primary', 'sepia')).toBe('#0a6358');
+    expect(canonColor('primary', 'sepia')).toBe(canon.light.primary.hex);
   });
 
   it('rejects a role that is not in the canon map', () => {
@@ -117,9 +117,9 @@ describe('canon colours from tokens.json', () => {
 
   it('uses the page scheme when none is given', () => {
     vi.stubGlobal('document', makeDocument(makeRoot(['dark'])));
-    expect(canonColor('primary')).toBe('#c5e8dc');
+    expect(canonColor('primary')).toBe(canon.dark.primary.hex);
     vi.stubGlobal('document', makeDocument(makeRoot()));
-    expect(canonColor('primary')).toBe('#0a6358');
+    expect(canonColor('primary')).toBe(canon.light.primary.hex);
   });
 });
 
@@ -176,18 +176,18 @@ describe('initColorScheme', () => {
     expect(win.root.classes.has('dark')).toBe(true);
     expect(win.document._meta).toBeNull();   // created below, not via querySelector
     expect(win.document.head.children).toHaveLength(1);
-    expect(win.document.head.children[0].content).toBe('#041620');
+    expect(win.document.head.children[0].content).toBe(canon.dark.background.hex);
   });
 
   it('follows the device when its scheme changes, and stops on request', () => {
     const win = makeWindow({ dark: false, withMeta: true });
     const stop = initColorScheme(win);
     expect(win.root.classes.has('dark')).toBe(false);
-    expect(win.document._meta.content).toBe('#f3faf7');
+    expect(win.document._meta.content).toBe(canon.light.background.hex);
 
     win.query._flip(true);
     expect(win.root.classes.has('dark')).toBe(true);
-    expect(win.document._meta.content).toBe('#041620');
+    expect(win.document._meta.content).toBe(canon.dark.background.hex);
 
     expect(win.query._listenerCount()).toBe(1);
     stop();

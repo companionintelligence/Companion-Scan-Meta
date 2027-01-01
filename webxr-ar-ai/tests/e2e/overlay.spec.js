@@ -9,6 +9,28 @@ import { test, expect } from '@playwright/test';
 import { installIwer, grantXrSession } from './helpers/iwer-setup.js';
 import { canon, hexToRgb } from './helpers/canon.js';
 
+for (const [width, height] of [[320, 780], [390, 844], [1440, 960]]) {
+  test(`headset handoff comes before optional setup at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const overlay = page.locator('#co-overlay');
+    const copy = overlay.getByRole('button', { name: 'Copy headset link' });
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    await expect(copy.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    const target = await copy.boundingBox();
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    await expect(overlay.locator('#co-privacy')).toBeVisible();
+    await expect(overlay.locator('#co-viewer')).toBeInViewport({ ratio: 1 });
+    await expect(overlay.locator('#co-rec')).toBeHidden();
+    await expect(overlay.locator('#co-ftue-primary')).toBeHidden();
+    await expect(overlay.locator('#co-server-url')).toBeHidden();
+    expect(await overlay.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await overlay.locator('#co-account summary').press('Enter');
+    await expect(overlay.locator('#co-server-url')).toBeVisible();
+    await expect(overlay.locator('#co-ftue-primary')).toBeVisible();
+  });
+}
+
 test.describe('Desktop overlay', () => {
   test.beforeEach(async ({ page }) => {
     await installIwer(page);
@@ -27,7 +49,8 @@ test.describe('Desktop overlay', () => {
     const overlay = page.locator('#co-overlay');
     await expect(overlay).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 360, 390]) {
+    for (const summary of await overlay.locator('summary').all()) await summary.click();
+    for (const width of [320, 360, 390, 1440]) {
       await page.setViewportSize({ width, height: 780 });
       // The scene hides horizontal overflow, so the document width alone misses a clipped panel.
       const panel = await overlay.boundingBox();
@@ -108,11 +131,13 @@ test.describe('Desktop overlay', () => {
   test('explains that scanning still works when the CV server is offline', async ({ page }) => {
     await page.route('**/v1/health', route => route.abort());
     await page.reload();
+    await page.click('#co-session-details summary');
     await expect(page.locator('#co-cv-note')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#co-cv-note')).toContainText('Scene pins and GLB export still work');
   });
 
   test('saves a camera FOV for this device and shows it after a reload', async ({ page }) => {
+    await page.click('#co-camera-settings summary');
     await page.fill('#co-hfov', '74');
     await page.click('#co-hfov-save');
     await expect(page.locator('#co-hfov-note')).toContainText('Saved 74°');
@@ -124,6 +149,7 @@ test.describe('Desktop overlay', () => {
   });
 
   test('rejects a camera FOV outside the allowed range', async ({ page }) => {
+    await page.click('#co-camera-settings summary');
     await page.fill('#co-hfov', '5');
     await page.click('#co-hfov-save');
     await expect(page.locator('#co-hfov-note')).toContainText('more than 20 and less than 160');
@@ -131,6 +157,7 @@ test.describe('Desktop overlay', () => {
   });
 
   test('reset removes the saved camera FOV', async ({ page }) => {
+    await page.click('#co-camera-settings summary');
     await page.fill('#co-hfov', '74');
     await page.click('#co-hfov-save');
     await page.click('#co-hfov-reset');
@@ -149,6 +176,7 @@ test.describe('Desktop overlay', () => {
   });
 
   test('refuses a server address that is not http(s)', async ({ page }) => {
+    await page.click('#co-account summary');
     await page.fill('#co-server-url', 'javascript:alert(1)');
     await page.click('#co-server-save');
     await expect(page.locator('#co-status-line')).toContainText('must start with https:// or http://');
