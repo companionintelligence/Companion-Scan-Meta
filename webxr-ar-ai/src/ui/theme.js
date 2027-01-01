@@ -1,48 +1,16 @@
-/**
- * Theme — the Companion Intelligence canon, for the app's surfaces.
- *
- * Every colour and face in the app comes from @companionintelligence/tokens
- * (and the self-hosted Manrope in @companionintelligence/fonts). CSS uses the
- * canon custom properties from tokens.css. JavaScript that cannot read CSS
- * variables (three.js materials, canvas drawing) resolves the same values from
- * tokens.json, so the two never drift. No literal colour lives in this file.
- */
-
-import canon from '@companionintelligence/tokens/tokens.json';
+// The same public theme feeds Vite's stylesheet, three.js materials and canvas labels.
+import canon from './quest-theme.json';
 
 export const SCHEMES = Object.freeze(['light', 'dark']);
 
 /** The canon sans stack, for canvas text (which cannot read `var(--font-sans)`). */
-export const FONT_STACK = canon.font.stack;
+export const FONT_STACK = canon.common['font-sans'];
 
 /**
  * The headset shows the room through passthrough, so XR surfaces use the dark
  * ramp (bright text and marks on a dark plate) whatever the browser's scheme.
  */
 export const XR_SCHEME = 'dark';
-
-/** Role → hex, per scheme. Role names are the canon custom-property names. */
-const RESOLVE = {
-  background:         (s) => canon[s].background.hex,
-  foreground:         (s) => canon[s].foreground.hex,
-  'muted-foreground': (s) => canon[s]['muted-foreground'].hex,
-  border:             (s) => canon[s].border.hex,
-  primary:            (s) => canon[s].primary.hex,
-  destructive:        (s) => canon[s].destructive.hex,
-  success:            (s) => canon.status[s].success.hex,
-  warning:            (s) => canon.status[s].warning.hex,
-  info:               (s) => canon.status[s].info.hex,
-  'ci-surface-3':     (s) => canon.surfaces[s]['surface-3'].hex,
-  cta:                () => canon.cta.cta.hex,
-  'cta-foreground':   () => canon.cta['cta-foreground'].hex,
-  heat:               () => canon.heat.heat.hex,
-  'mark-deep':        () => canon.mark['mark-deep'].hex,
-  'level-red':        () => canon.level.red.hex,
-  'level-orange':     () => canon.level.orange.hex,
-  'level-gold':       () => canon.level.gold.hex,
-  'level-green':      () => canon.level.green.hex,
-  'level-blue':       () => canon.level.blue.hex,
-};
 
 /** @returns {'light' | 'dark'} the scheme the page is currently showing */
 export function currentScheme() {
@@ -51,14 +19,15 @@ export function currentScheme() {
 }
 
 /**
- * @param {keyof typeof RESOLVE} role
+ * @param {string} role
  * @param {'light' | 'dark'} [scheme]  defaults to the page's scheme
  * @returns {string} the canon colour as #rrggbb
  */
 export function canonColor(role, scheme = currentScheme()) {
-  const resolve = RESOLVE[role];
-  if (!resolve) throw new Error(`Unknown canon colour role: ${role}`);
-  return resolve(SCHEMES.includes(scheme) ? scheme : 'light');
+  const palette = SCHEMES.includes(scheme) ? canon[scheme] : canon.light;
+  const hex = palette[role] ?? canon.common[role];
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`Unknown canon colour role: ${role}`);
+  return hex;
 }
 
 /**

@@ -11,13 +11,6 @@ on:
 
 permissions:
   contents: read
-  # npm ci reads the org's @companionintelligence packages from GitHub Packages
-  # with this run's GITHUB_TOKEN (webxr-ar-ai/.npmrc). The token can read them only
-  # once each package grants this repository read access ("Manage Actions access"
-  # in the package's settings; README, "Deploy"). Without the grant npm ci fails
-  # with 403 permission_denied: read_package. An explicit permissions block drops
-  # every scope it does not list, so packages: read must stay here.
-  packages: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -42,17 +35,10 @@ jobs:
           cache: npm
           cache-dependency-path: webxr-ar-ai/package-lock.json
 
-      - name: Install dependencies
-        run: |
-          if ! npm ci --no-audit --no-fund; then
-            echo "::error::npm ci failed. A 403 read_package above means this repository has no read access to an @companionintelligence package yet (README, Deploy)."
-            exit 1
-          fi
-        env:
-          # Reads the org's @companionintelligence packages (see webxr-ar-ai/.npmrc).
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install public dependencies
+        run: npm ci --no-audit --no-fund
 
-      - name: Canon lint (ci-lint-canon)
+      - name: Public theme and brand checks
         run: npm run lint:canon
 
       - name: Unit tests (Vitest)
@@ -74,6 +60,42 @@ jobs:
           name: playwright-report
           path: webxr-ar-ai/playwright-report/
           retention-days: 7
+
+  # Keep the upstream lint and brand comparison on trusted main. The public
+  # application, its tests, and the Cloudflare deploy use only the npm registry.
+  common:
+    name: CI-Common parity
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        working-directory: webxr-ar-ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@companionintelligence'
+      - name: Install the pinned reference packages outside the app
+        run: |
+          npm install --prefix "$RUNNER_TEMP/common" --no-audit --no-fund --ignore-scripts \
+            @companionintelligence/tokens@1.9.0 @companionintelligence/assets@1.5.2 \
+            @companionintelligence/fonts@1.0.0 @companionintelligence/config@1.9.0
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compare the rendered roles, typeface and public artwork with CI-Common
+        run: |
+          node "$RUNNER_TEMP/common/node_modules/@companionintelligence/config/dist/lint-canon.js" .
+          npm run brand:parity -- "$RUNNER_TEMP/common/node_modules"
 
   cv-server:
     name: CV server (compile + tests)

@@ -1,0 +1,2 @@
+Companion Intelligence marks from https://meta.ci.computer/ (assets 1.5.2).
+Artwork belongs to Companion Intelligence. See scripts/brand-files.json for the expected SHA-256 values.

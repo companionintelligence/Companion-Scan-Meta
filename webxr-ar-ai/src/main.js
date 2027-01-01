@@ -50,8 +50,8 @@ import { finishSignIn }              from './net/PortalSession.js';
 import { detectQuestApp, shouldEnterArOnLoad } from './app/questApp.js';
 import { startArSession }            from './app/arSession.js';
 import { roomSetupGate }             from './privacy/capturePolicy.js';
-import '@companionintelligence/tokens/tokens.css';
-import '@companionintelligence/fonts/manrope.css';
+import 'virtual:quest-theme.css';
+import './ui/typography.css';
 
 // Target refresh rate for the immersive session (Hz).
 const TARGET_FRAME_RATE = 90;

@@ -1,11 +1,13 @@
 /**
  * Canon guard. The app takes every colour and face from the company canon
- * (@companionintelligence/tokens and @companionintelligence/fonts). These tests
+ * through the local public palette and self-hosted Manrope. These tests
  * read the source and the HTML pages, so a literal colour, a retired or
  * off-canon face, a Google-hosted font, or an entry point that skips the canon
  * CSS fails the suite the moment it is written.
  */
 import { describe, it, expect } from 'vitest';
+import palette from '../../src/ui/quest-theme.json';
+import { themeCss } from '../../scripts/theme-css.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,8 +103,8 @@ describe('canon guard: wiring', () => {
   for (const entry of ENTRY_POINTS) {
     it(`${entry} loads the canon tokens and the self-hosted Manrope`, () => {
       const source = readFileSync(join(ROOT, entry), 'utf8');
-      expect(source).toContain("'@companionintelligence/tokens/tokens.css'");
-      expect(source).toContain("'@companionintelligence/fonts/manrope.css'");
+      expect(source).toContain("'virtual:quest-theme.css'");
+      expect(source).toContain("/ui/typography.css'");
     });
   }
 
@@ -112,15 +114,33 @@ describe('canon guard: wiring', () => {
     expect(existsSync(join(ROOT, 'public/404.html'))).toBe(false);
   });
 
-  it('takes the canon packages from the org registry, pinned', () => {
-    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-    for (const name of ['@companionintelligence/tokens', '@companionintelligence/fonts']) {
-      // Exact versions: no ranges, no file: paths into sibling checkouts.
-      expect(pkg.dependencies[name], name).toMatch(/^\d+\.\d+\.\d+$/);
+  it('installs only integrity-pinned public npm packages without project credentials', () => {
+    const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'));
+    expect(existsSync(join(ROOT, '.npmrc'))).toBe(false);
+    for (const [location, pkg] of Object.entries(lock.packages)) {
+      if (!location) continue;
+      expect(location).not.toContain('@companionintelligence/');
+      expect(new URL(pkg.resolved).origin).toBe('https://registry.npmjs.org');
+      expect(pkg.integrity).toMatch(/^sha512-/);
     }
-    expect(pkg.devDependencies['@companionintelligence/config']).toMatch(/^\d+\.\d+\.\d+$/);
-    const npmrc = readFileSync(join(ROOT, '.npmrc'), 'utf8');
-    expect(npmrc).toContain('@companionintelligence:registry=https://npm.pkg.github.com');
-    expect(npmrc).not.toMatch(/_authToken=[^$]/);   // the token is read from the environment
+  });
+
+  it('defines all shared colour roles in both schemes and generates the stylesheet from them', () => {
+    const css = themeCss();
+    expect(Object.keys(palette.dark).sort()).toEqual(Object.keys(palette.light).sort());
+    expect(palette.common['font-sans']).toContain('Manrope');
+    expect(palette.light.primary).toBe('#0a6358');
+    expect(palette.dark.primary).toBe('#3ae7ba');
+    for (const role of Object.keys(palette.light)) {
+      expect(css).toContain(`--${role}: ${palette.light[role]};`);
+      expect(css).toContain(`--${role}: ${palette.dark[role]};`);
+    }
+    const roles = { ...palette.common, ...palette.light };
+    const sources = governedSources().flatMap(item => item.lines).concat(css);
+    for (const line of sources) {
+      for (const [, role] of line.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+        expect(roles, role).toHaveProperty(role);
+      }
+    }
   });
 });

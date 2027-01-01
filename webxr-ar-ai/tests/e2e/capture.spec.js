@@ -32,7 +32,7 @@ test('a capture with the CV server unreachable still places scene pins and says 
   await expect(status).toContainText('scene pins');
   await expect(status).not.toContainText('Capture failed');
   // The canon warning colour (light set), not the destructive one.
-  await expect(status).toHaveCSS('color', hexToRgb(canon.status.light.warning.hex));
+  await expect(status).toHaveCSS('color', hexToRgb(canon.light.warning));
 
   const scenePins = await page.evaluate(() => window.__companionScan.pinManager.bySource('MetaScene').length);
   expect(scenePins).toBeGreaterThan(0);

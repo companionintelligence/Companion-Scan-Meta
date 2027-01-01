@@ -8,14 +8,7 @@ name: Deploy (Cloudflare)
 # The usual deploy is Cloudflare Workers Builds, which deploys on its own when main
 # changes (README, "Deploy"). This workflow is the fallback from GitHub.
 #
-# Requires, none of which this workflow creates (README, "Deploy"):
-#   - read access for this repository to the org's @companionintelligence packages
-#     (fonts, tokens, assets, config, content), granted in each package's settings
-#     under "Manage Actions access". npm ci reads them with GITHUB_TOKEN.
-#   - to deploy, repository secrets CLOUDFLARE_API_TOKEN (the "Edit Cloudflare
-#     Workers" token template, for this account and the ci.computer zone: Workers
-#     Scripts Edit and Workers Routes Edit, so the meta.ci.computer custom domain
-#     can attach) and CLOUDFLARE_ACCOUNT_ID.
+# Deployment requires the Cloudflare secrets described in the README.
 #
 # Manual only — see docs/CI.md for why automatic triggers are gated off.
 on:
@@ -29,9 +22,6 @@ on:
 
 permissions:
   contents: read
-  # npm ci reads the @companionintelligence packages from GitHub Packages, and an
-  # explicit permissions block drops every scope it does not list.
-  packages: read
 
 # A newer dry run cancels an older one. No run cancels a deploy in progress.
 concurrency:
@@ -73,15 +63,8 @@ jobs:
           cache: npm
           cache-dependency-path: webxr-ar-ai/package-lock.json
 
-      - name: Install dependencies
-        run: |
-          if ! npm ci --no-audit --no-fund; then
-            echo "::error::npm ci failed. A 403 read_package above means this repository has no read access to an @companionintelligence package yet (README, Deploy)."
-            exit 1
-          fi
-        env:
-          # Reads the org's @companionintelligence packages (see webxr-ar-ai/.npmrc).
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install public dependencies
+        run: npm ci --no-audit --no-fund
 
       - name: Build
         env:

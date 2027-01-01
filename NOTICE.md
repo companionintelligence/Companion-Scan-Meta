@@ -27,17 +27,16 @@ None of the Apache-2.0 packages in the web app ships a NOTICE file.
 
 ## Fonts
 
-- Manrope, in `@companionintelligence/fonts`: Copyright 2019 The Manrope Project Authors, SIL
+- Manrope, in `src/ui/fonts/`: Copyright 2019 The Manrope Project Authors, SIL
   Open Font License 1.1.
 - The MSDF fonts in `@pmndrs/msdfonts`, used by IWSDK's spatial UI: Roboto (Copyright 2011
   Google Inc., Apache-2.0), and Inter, Open Sans, Lato, Poppins and Montserrat (SIL Open Font
   License 1.1). Their notices are in licenses.txt.
 
-## First-party packages
+## Companion Intelligence branding
 
-`@companionintelligence/tokens`, `fonts` and `assets` are Companion Intelligence's own,
-from CI-Common, under CI-Common's licence (CI-Commercial-1.0). They are not covered by this
-repository's LICENSE.
+The logos and icons belong to Companion Intelligence. Their inclusion here does
+not grant rights to the trademarks.
 
 ---
 

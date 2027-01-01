@@ -193,8 +193,8 @@ test.describe('Canon theme', () => {
   test('the overlay uses the canon face and the light surface', async ({ page }) => {
     const overlay = page.locator('#co-overlay');
     await expect(overlay).toBeVisible();
-    await expect(overlay).toHaveCSS('background-color', hexToRgb(canon.surfaces.light['surface-3'].hex));
-    await expect(overlay).toHaveCSS('color', hexToRgb(canon.light.foreground.hex));
+    await expect(overlay).toHaveCSS('background-color', hexToRgb(canon.light['ci-surface-3']));
+    await expect(overlay).toHaveCSS('color', hexToRgb(canon.light.foreground));
     expect(await overlay.evaluate(el => getComputedStyle(el).fontFamily)).toContain('Manrope');
   });
 
@@ -205,7 +205,7 @@ test.describe('Canon theme', () => {
 
   test('the viewer uses the same canon surfaces', async ({ page }) => {
     await page.goto('/viewer.html');
-    await expect(page.locator('body')).toHaveCSS('background-color', hexToRgb(canon.light.background.hex));
+    await expect(page.locator('body')).toHaveCSS('background-color', hexToRgb(canon.light.background));
   });
 
   test.describe('on a dark device', () => {
@@ -214,13 +214,13 @@ test.describe('Canon theme', () => {
     test('follows the device to the canon dark set', async ({ page }) => {
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);
       const overlay = page.locator('#co-overlay');
-      await expect(overlay).toHaveCSS('background-color', hexToRgb(canon.surfaces.dark['surface-3'].hex));
-      await expect(overlay).toHaveCSS('color', hexToRgb(canon.dark.foreground.hex));
+      await expect(overlay).toHaveCSS('background-color', hexToRgb(canon.dark['ci-surface-3']));
+      await expect(overlay).toHaveCSS('color', hexToRgb(canon.dark.foreground));
     });
 
     test('the browser chrome colour follows the canon background', async ({ page }) => {
       const themeColor = await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.content);
-      expect(themeColor).toBe(canon.dark.background.hex);
+      expect(themeColor).toBe(canon.dark.background);
     });
   });
 });

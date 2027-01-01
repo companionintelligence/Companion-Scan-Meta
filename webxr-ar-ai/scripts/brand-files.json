@@ -1,0 +1,57 @@
+[
+  {
+    "source": "logos/mark-tight.svg",
+    "target": "favicon.svg",
+    "sha256": "e8027914c1df1fa8366e56a17b4b7950daa4b63dd7ac15fe5af978b67628b1e4"
+  },
+  {
+    "source": "icons/png/favicon-16.png",
+    "target": "favicon-16.png",
+    "sha256": "9d6b2aecb6bd8cc320c169ef4af5771be51b48eae5eba4726482b9809ea9e056"
+  },
+  {
+    "source": "icons/png/favicon-32.png",
+    "target": "favicon-32.png",
+    "sha256": "b289ee3c9b5904058d38019de6e27b32e9504f0f2012252ec8aa36e7efba3132"
+  },
+  {
+    "source": "icons/png/favicon-48.png",
+    "target": "favicon-48.png",
+    "sha256": "dde176818e8865126e76b4336263cf1214dfed5507db496d9ce594526a480deb"
+  },
+  {
+    "source": "icons/png/favicon.ico",
+    "target": "favicon.ico",
+    "sha256": "e1b1e7de2e0fe3c39e94d3b3d0ed795d043e28abffcf9a7cc338d6023122c7f3"
+  },
+  {
+    "source": "icons/png/apple-touch-icon-180.png",
+    "target": "apple-touch-icon.png",
+    "sha256": "e36bea80b7424b65591be076bf5426f24bb75ef6d6774f57bf848f7fcdb67091"
+  },
+  {
+    "source": "icons/png/icon-192.png",
+    "target": "icon-192.png",
+    "sha256": "f46cf93a54279f131d9341d852b06e6db9060ae3fde27bc7d3a6c6956bbfe9a4"
+  },
+  {
+    "source": "icons/png/icon-512.png",
+    "target": "icon-512.png",
+    "sha256": "b16858181735e30643e9b022d0bde90433bc72465c27d0d591c92ea35aaa386a"
+  },
+  {
+    "source": "logos/mark.svg",
+    "target": "brand/mark.svg",
+    "sha256": "899e688da651e8010c409a63c8aacb49ef25e02c2eb0a38f2c8ea2e1eacee98b"
+  },
+  {
+    "source": "logos/lockup.svg",
+    "target": "brand/lockup-dark.svg",
+    "sha256": "74bb5627b31039482b9852b40413184f323f9369b46a2d48bc99e655d3c4b13b"
+  },
+  {
+    "source": "logos/lockup-on-light.svg",
+    "target": "brand/lockup-light.svg",
+    "sha256": "e6ccd55a1772d097a3eb46d38f8fe192e8c27809e6f7b3d8ae88cee2e90e4542"
+  }
+]

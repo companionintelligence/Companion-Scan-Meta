@@ -21,9 +21,10 @@ describe('third-party notices', () => {
 
   it('lists the runtime dependencies and what they bring in', () => {
     const names = data.shipped.map((pkg) => pkg.name);
-    for (const name of ['three', '@iwsdk/core', '@companionintelligence/tokens', '@companionintelligence/fonts']) {
+    for (const name of ['three', '@iwsdk/core', 'lucide']) {
       expect(names).toContain(name);
     }
+    expect(names.some(name => name.startsWith('@companionintelligence/'))).toBe(false);
     expect(names).not.toContain('vite');
     expect(names).not.toContain('wrangler');
   });

@@ -28,7 +28,6 @@ const SCRIPT = 'webxr-ar-ai/scripts/third-party.mjs';
 const SITE = 'https://meta.ci.computer';
 const REQUIRED_NOTICE = 'Required Notice: Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer)';
 const POLYFORM_URL = 'https://polyformproject.org/licenses/noncommercial/1.0.0';
-const FIRST_PARTY_SCOPE = '@companionintelligence/';
 
 /**
  * Packages whose package.json does not give a plain SPDX licence. Each entry was checked
@@ -45,23 +44,6 @@ const OVERRIDES = {
   // MIT in package.json, but the package ships no licence file. Upstream's LICENSE is
   // https://github.com/facebook/yoga/blob/main/LICENSE.
   'yoga-layout': { holder: 'Meta Platforms, Inc. and affiliates' },
-};
-
-/** The parts of the first-party packages that ship, and the licence of each. */
-const FIRST_PARTY = {
-  '@companionintelligence/tokens': {
-    what: 'Design tokens: tokens.css in the bundle',
-    licence: 'CI-Commercial-1.0 (CI-Common)',
-  },
-  '@companionintelligence/fonts': {
-    what: 'Self-hosted Manrope (manrope.css and its woff2)',
-    licence: 'CI-Commercial-1.0 (CI-Common); the Manrope font is OFL-1.1',
-    texts: ['files/LICENSE-Manrope.txt'],
-  },
-  '@companionintelligence/assets': {
-    what: 'Logo and icon files that scripts/sync-brand.mjs copies into public/',
-    licence: 'CI-Commercial-1.0 (CI-Common)',
-  },
 };
 
 /** Fetched by the running app from public CDNs; not in the bundle. */
@@ -192,7 +174,6 @@ function describe(lock, { location, name, version }) {
     licenceFiles: files.filter((f) => LICENCE_FILE.test(f)).sort(),
     noticeFiles: files.filter((f) => NOTICE_FILE.test(f)).sort(),
     holder: override.holder ?? null,
-    firstParty: name.startsWith(FIRST_PARTY_SCOPE),
   };
 }
 
@@ -229,14 +210,9 @@ export function collect() {
     .map((info) => ({ ...info, kind }));
   return {
     shipped,
-    thirdParty: shipped.filter((pkg) => !pkg.firstParty),
-    // The shipped first-party packages, and the dev ones whose files ship (the brand assets).
-    firstParty: [
-      ...shipped.filter((pkg) => pkg.firstParty),
-      ...direct(devNames, 'dev').filter((pkg) => pkg.firstParty && FIRST_PARTY[pkg.name]),
-    ],
+    thirdParty: shipped,
     runtime: direct(runtimeNames, 'runtime'),
-    dev: direct(devNames, 'dev').filter((pkg) => !pkg.firstParty),
+    dev: direct(devNames, 'dev'),
     installed: Object.keys(lock.packages).filter(Boolean).length,
     python: readPythonRequirements(),
   };
@@ -257,11 +233,6 @@ function countBy(list, key) {
 export function renderThirdParty(data) {
   const shippedRows = data.thirdParty.map((pkg) => `| ${link(pkg)} | ${pkg.version} | ${pkg.license} |`);
   const licenceSummary = countBy(data.thirdParty, 'license').map(([licence, n]) => `${licence} ${n}`).join(' · ');
-  const firstPartyRows = data.firstParty.map((pkg) => {
-    const known = FIRST_PARTY[pkg.name];
-    if (!known) throw new Error(`${pkg.name} ships but has no FIRST_PARTY entry saying what ships and under which licence`);
-    return `| ${code(pkg.name)} | ${pkg.version} | ${known.what} | ${known.licence} |`;
-  });
   const fetchedRows = RUNTIME_FETCHED.map((item) => `| ${item.what} | ${item.from} | ${item.license} |`);
   const devRows = data.dev.map((pkg) => `| ${link(pkg)} | ${pkg.version} | ${pkg.license} |`);
   const pythonRows = data.python.map((row) =>
@@ -274,7 +245,7 @@ What Companion Scan Quest is built from, read from \`webxr-ar-ai/package-lock.js
 ## In the web app
 
 The runtime dependencies (\`dependencies\` in \`webxr-ar-ai/package.json\`) and everything they
-depend on, as the lockfile resolves them: ${data.shipped.length} packages, ${data.firstParty.filter((p) => p.kind !== 'dev').length} of them first-party. The bundle
+depend on, as the lockfile resolves them: ${data.shipped.length} packages. The bundle
 holds only the parts the app imports, so this list is a superset. The licence text of each
 ships with the site at [/licenses.txt](${SITE}/licenses.txt) (\`webxr-ar-ai/public/licenses.txt\`),
 which the Quest app opens too.
@@ -285,13 +256,12 @@ ${shippedRows.join('\n')}
 
 By licence: ${licenceSummary}.
 
-### First-party
+### Files shipped outside npm
 
-Companion Intelligence's own packages, from the CI-Common repository.
-
-| Package | Version | What ships | Licence |
-| --- | --- | --- | --- |
-${firstPartyRows.join('\n')}
+Manrope (Latin variable, SIL OFL 1.1) and its licence are in \`src/ui/fonts/\`.
+The Companion Intelligence marks served by Quest are listed in \`scripts/brand-files.json\`
+and checked against the approved artwork (CI-Common assets 1.5.2).
+The app palette reflects CI-Common tokens 1.9.0.
 
 ### Loaded at run time, not bundled
 
@@ -361,17 +331,16 @@ ${noticeText}
 
 ## Fonts
 
-- Manrope, in \`@companionintelligence/fonts\`: Copyright 2019 The Manrope Project Authors, SIL
+- Manrope, in \`src/ui/fonts/\`: Copyright 2019 The Manrope Project Authors, SIL
   Open Font License 1.1.
 - The MSDF fonts in \`@pmndrs/msdfonts\`, used by IWSDK's spatial UI: Roboto (Copyright 2011
   Google Inc., Apache-2.0), and Inter, Open Sans, Lato, Poppins and Montserrat (SIL Open Font
   License 1.1). Their notices are in licenses.txt.
 
-## First-party packages
+## Companion Intelligence branding
 
-\`@companionintelligence/tokens\`, \`fonts\` and \`assets\` are Companion Intelligence's own,
-from CI-Common, under CI-Common's licence (CI-Commercial-1.0). They are not covered by this
-repository's LICENSE.
+The logos and icons belong to Companion Intelligence. Their inclusion here does
+not grant rights to the trademarks.
 
 ${FOOTER}`;
 }
@@ -426,7 +395,7 @@ ${FOOTER}`;
 function licenceTexts(pkg) {
   const dir = join(APP_DIR, pkg.location);
   const texts = [];
-  for (const file of [...(FIRST_PARTY[pkg.name]?.texts ?? pkg.licenceFiles), ...pkg.noticeFiles]) {
+  for (const file of [...pkg.licenceFiles, ...pkg.noticeFiles]) {
     texts.push(readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n').trim());
   }
   if (!texts.length && pkg.holder && pkg.license === 'MIT') {
@@ -439,8 +408,10 @@ function licenceTexts(pkg) {
 export function renderLicencesTxt(data) {
   const rule = '='.repeat(78);
   const thin = '-'.repeat(78);
-  const blocks = [...data.thirdParty, ...data.firstParty.filter((pkg) => FIRST_PARTY[pkg.name]?.texts)]
-    .map((pkg) => [rule, `${pkg.name} ${pkg.version}`, `${FIRST_PARTY[pkg.name]?.licence ?? pkg.license}`, pkg.url, thin, licenceTexts(pkg)].join('\n'));
+  const blocks = data.thirdParty
+    .map((pkg) => [rule, `${pkg.name} ${pkg.version}`, `${pkg.license}`, pkg.url, thin, licenceTexts(pkg)].join('\n'));
+  blocks.push([rule, 'Manrope Latin variable font', 'OFL-1.1', thin,
+    readFileSync(join(APP_DIR, 'src/ui/fonts/LICENSE-Manrope.txt'), 'utf8').replace(/\r\n/g, '\n').trim()].join('\n'));
   const fetched = RUNTIME_FETCHED.map((item) => `- ${item.what.replace(/`/g, '')}: ${item.license}, from ${item.from}`).join('\n');
   return `Companion Scan Quest
 ${SITE}
@@ -451,8 +422,8 @@ ${POLYFORM_URL}
 ${REQUIRED_NOTICE}
 
 The third-party software in this web app, each with its licence text, as its licence asks.
-The first-party @companionintelligence packages are Companion Intelligence's own (CI-Common,
-CI-Commercial-1.0); the Manrope font they include is listed below with its licence.
+The Companion Intelligence marks belong to Companion Intelligence. Manrope is listed below
+with its licence.
 
 Loaded at run time from public CDNs, not part of this app:
 ${fetched}

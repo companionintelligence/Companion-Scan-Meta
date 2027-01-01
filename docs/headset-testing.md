@@ -18,7 +18,7 @@ optional for most checks.
 # 1. (Optional) CV server — GPU machine, weights in cv-server/weights/
 cd cv-server && docker compose up --build
 
-# 2. Frontend (npm ci needs NODE_AUTH_TOKEN for the org's GitHub Packages; see "Theme" in the README)
+# 2. Frontend
 cd webxr-ar-ai
 npm ci
 npm run dev                                      # CV server on localhost
